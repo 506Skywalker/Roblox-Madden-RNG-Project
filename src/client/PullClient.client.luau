@@ -10,6 +10,7 @@ local PullRequest = Remotes:WaitForChild("PullRequest")
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "PullClientGUI"
 ScreenGui.ResetOnSpawn = false
+ScreenGui.Enabled = false
 ScreenGui.Parent = Player:WaitForChild("PlayerGui")
 
 -- Main Frame
@@ -119,7 +120,7 @@ local function requestPull()
 
     for i = 1, 2 do
         for dots = 1, 3 do
-            ResultLabel.Text = "Searching" .. string.rep(".", dots)
+            ResultLabel.Text = "Rolling" .. string.rep(".", dots)
             task.wait(1/3)
         end
     end
