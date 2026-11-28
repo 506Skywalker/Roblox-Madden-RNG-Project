@@ -5,7 +5,7 @@ PlayerDatabase.Players = {
         Id = "qb_001",
         Name = "Ice Man",
         Position = "QB",
-        Rarity = "Legendary",
+        Rarity = "Mythic",
         Rating = 99
     },
 
@@ -23,6 +23,14 @@ PlayerDatabase.Players = {
         Position = "WR",
         Rarity = "Rare",
         Rating = 87
+    },
+
+    {
+        Id = "te_001",
+        Name = "Coal Lover",
+        Position = "TE",
+        Rarity = "Legendary",
+        Rating = 96
     },
 
     {
