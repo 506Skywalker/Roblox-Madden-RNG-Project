@@ -1,1 +1,1 @@
-print(true)
+print("Server started successfully!")
