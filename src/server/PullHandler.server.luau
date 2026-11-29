@@ -3,6 +3,7 @@ local ServerFolder = script.Parent
 local RNGService = require(ServerFolder:WaitForChild("RNGService"))
 local InventoryService = require(ServerFolder:WaitForChild("InventoryService"))
 local Players = game:GetService("Players")
+local RosterService = require(ServerFolder:WaitForChild("RosterService"))
 
 -- Load players
 local LoadedPlayers = {}
@@ -18,6 +19,8 @@ local function LoadPlayer(player)
         player:Kick("Your data could not be loaded. Please rejoin.")
         return
     end
+
+    RosterService.CreateRoster(player.UserId)
 
     LoadedPlayers[player.UserId] = true
     print("Successfully loaded data for " .. player.Name)
@@ -150,3 +153,52 @@ game:BindToClose(function()
 
     print("All player inventory saves completed.")
 end)
+
+-- Create the RosterRequest RemoteFunction
+local RosterRequest = Remotes:FindFirstChild("RosterRequest")
+
+if not RosterRequest then
+    RosterRequest = Instance.new("RemoteFunction")
+    RosterRequest.Name = "RosterRequest"
+    RosterRequest.Parent = Remotes
+end
+
+-- Create CompatiblePlayersRequest RemoteFunction
+local CompatiblePlayersRequest = Remotes:FindFirstChild("CompatiblePlayersRequest")
+
+if not CompatiblePlayersRequest then
+    CompatiblePlayersRequest = Instance.new("RemoteFunction")
+    CompatiblePlayersRequest.Name = "CompatiblePlayersRequest"
+    CompatiblePlayersRequest.Parent = Remotes
+end
+
+-- Create the EquipPlayerRequest RemoteFunction
+local EquipPlayerRequest = Remotes:FindFirstChild("EquipPlayerRequest")
+
+if not EquipPlayerRequest then
+    EquipPlayerRequest = Instance.new("RemoteFunction")
+    EquipPlayerRequest.Name = "EquipPlayerRequest"
+    EquipPlayerRequest.Parent = Remotes
+end
+
+-- Handle compatible player requests
+CompatiblePlayersRequest.OnServerInvoke = function(player, slot)
+    local playerId = player.UserId
+
+    if not LoadedPlayers[playerId] then
+        return {}
+    end
+
+    return RosterService.GetCompatiblePlayers(playerId, slot)
+end
+
+-- Handle player equipping requests
+EquipPlayerRequest.OnServerInvoke = function(player, playerData, slot)
+    local playerId = player.UserId
+
+    if not LoadedPlayers[playerId] then
+        return {}
+    end
+
+    return RosterService.EquipPlayer(playerId, playerData, slot)
+end
