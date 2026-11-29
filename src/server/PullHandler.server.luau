@@ -163,6 +163,21 @@ if not LeaveMatchmaking then
     LeaveMatchmaking.Parent = Remotes
 end
 
+-- Create the CoinFlipCall RemoteEvent
+local CoinFlipCall = Instance.new("RemoteEvent")
+CoinFlipCall.Name = "CoinFlipCall"
+CoinFlipCall.Parent = Remotes
+
+-- Create the CoinFlipResult RemoteEvent
+local CoinFlipResult = Instance.new("RemoteEvent")
+CoinFlipResult.Name = "CoinFlipResult"
+CoinFlipResult.Parent = Remotes
+
+-- Create the CoinFlipChoice RemoteEvent
+local CoinFlipChoice = Instance.new("RemoteEvent")
+CoinFlipChoice.Name = "CoinFlipChoice"
+CoinFlipChoice.Parent = Remotes
+
 -- Handle the InventoryRequest calls from clients
 InventoryRequest.OnServerInvoke = function(player)
     local playerId = player.UserId
@@ -321,4 +336,32 @@ end)
 -- Handle leaving matchmaking
 LeaveMatchmaking.OnServerEvent:Connect(function(player)
     MatchService.RemoveFromQueue(player)
+end)
+
+-- Handle CoinFlipCall
+CoinFlipCall.OnServerEvent:Connect(function(player, Call)
+    local Result = MatchService.CallCoinFlip(player, Call)
+
+    if not Result then
+        return
+    end
+
+    local Match = MatchService.GetMatch(player)
+
+    CoinFlipResult:FireClient(Match.HomePlayer, Result)
+    CoinFlipResult:FireClient(Match.AwayPlayer, Result)
+end)
+
+-- Handle Coin Flip Choice
+CoinFlipChoice.OnServerEvent:Connect(function(player, Choice)
+    local Result = MatchService.ChooseKickoff(player, Choice)
+
+    if not Result then
+        return
+    end
+
+    local Match = MatchService.GetMatch(player)
+
+    CoinFlipResult:FireClient(Match.HomePlayer, Result)
+    CoinFlipResult:FireClient(Match.AwayPlayer, Result)
 end)

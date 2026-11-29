@@ -114,8 +114,21 @@ function MatchService.CreateMatch(Player1, Player2)
         HomeRoster = HomeRoster,
         AwayRoster = AwayRoster,
 
-        Possession = "Home",
-        Status = "Setup"
+        Possession = "Away",
+        Status = "CoinFlip",
+        CoinFlipCall = nil,
+        CoinFlipWinner = nil,
+        KickoffTeam = nil,
+
+        Score = {
+            Home = 0,
+            Away = 0
+        },
+
+        BallPosition = 25,
+        Quarter = 1,
+        Down = 1,
+        YardsToGo = 10
     }
 
     print("Match created:", MatchId)
@@ -153,6 +166,82 @@ function MatchService.EndMatch(MatchId)
     print("Match ended:", MatchId)
 
     return true
+end
+
+function MatchService.CallCoinFlip(player, Call)
+    local Match = MatchService.GetMatch(player)
+
+    if not Match or Match.Status ~= "CoinFlip" then
+        return nil
+    end
+
+    -- Only the Home player calls the coin flip
+    if player ~= Match.HomePlayer then
+        return nil
+    end
+
+    Call = string.lower(Call)
+
+    if Call ~= "heads" and Call ~= "tails" then
+        return nil
+    end
+
+    local Flip = if math.random(1, 2) == 1 then "Heads" else "Tails"
+
+    local Winner
+
+    if string.lower(Flip) == Call then
+        Winner = Match.HomePlayer
+    else
+        Winner = Match.AwayPlayer
+    end
+
+    Match.CoinFlipCall = Call
+    Match.CoinFlipWinner = Winner
+    Match.Status = "CoinFlipChoice"
+
+    return {
+        Stage = "Flip",
+        Call = Call,
+        Flip = Flip,
+        Winner = Winner.Name
+    }
+end
+
+function MatchService.ChooseKickoff(player, Choice)
+    local Match = MatchService.GetMatch(player)
+
+    if not Match or Match.Status ~= "CoinFlipChoice" then
+        return nil
+    end
+
+    if player ~= Match.CoinFlipWinner then
+        return nil
+    end
+
+    Choice = string.lower(Choice)
+
+    if Choice ~= "kick" and Choice ~= "receive" then
+        return nil
+    end
+
+    local WinnerTeam = if player == Match.HomePlayer then "Home" else "Away"
+
+    if Choice == "kick" then
+        Match.KickoffTeam = WinnerTeam
+    else
+        Match.KickoffTeam = if WinnerTeam == "Home" then "Away" else "Home"
+    end
+
+    Match.Possession = if Match.KickoffTeam == "Home" then "Away" else "Home"
+    Match.Status = "ReadyForKickoff"
+
+    return {
+        Stage = "Choice",
+        Winner = player.Name,
+        Choice = Choice,
+        KickoffTeam = Match.KickoffTeam
+    }
 end
 
 return MatchService

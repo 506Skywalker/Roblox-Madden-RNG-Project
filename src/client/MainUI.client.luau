@@ -2,6 +2,7 @@ local Players = game:GetService("Players")
 local InventoryUI = require(script.Parent:WaitForChild("UI"):WaitForChild("InventoryUI"))
 local RosterUI = require(script.Parent:WaitForChild("UI"):WaitForChild("RosterUI"))
 local MatchmakingUI = require(script.Parent:WaitForChild("UI"):WaitForChild("MatchmakingUI"))
+local CoinFlipUI = require(script.Parent:WaitForChild("UI"):WaitForChild("CoinFlipUI"))
 local Player = Players.LocalPlayer
 local PlayerGui = Player:WaitForChild("PlayerGui")
 
@@ -65,6 +66,7 @@ local pullClient = PlayerGui:WaitForChild("PullClientGUI")
 local InventoryGUI = InventoryUI.Create(PlayerGui)
 local RosterGUI = RosterUI.Create(PlayerGui)
 local MatchmakingGUI = MatchmakingUI.Create(PlayerGui)
+local CoinFlipGUI = CoinFlipUI.Create(PlayerGui)
 
 -- Tab management
 local function OpenTab(TabToOpen)
@@ -76,6 +78,7 @@ local function OpenTab(TabToOpen)
     InventoryGUI.Enabled = false
     RosterGUI.Enabled = false
     MatchmakingGUI.Enabled = false
+    CoinFlipGUI.Enabled = false
 
     -- Open the selected tab if it was not already open
     TabToOpen.Enabled = ShouldOpenTab

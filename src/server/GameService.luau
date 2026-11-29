@@ -6,6 +6,9 @@ local ServerFolder = script.Parent
 local MatchFields = Workspace:WaitForChild("MatchFields")
 local FieldService = require(ServerFolder:WaitForChild("FieldService"))
 
+local KickoffService = require(ServerFolder:WaitForChild("KickoffService"))
+local FieldGoalService = require(ServerFolder:WaitForChild("FieldGoalService"))
+
 function GameService.CreateMatchField(MatchId, Position)
     local FieldName = "Match_" .. tostring(MatchId)
 
@@ -54,6 +57,34 @@ function GameService.SpawnMatchPlayers(Match)
     AwayRoot.CFrame = CFrame.new(SpawnPositions.Away)
 
     return true
+end
+
+function GameService.SimulateKickoff()
+    return KickoffService.SimulateKickoff()
+end
+
+function GameService.SimulateFieldGoal(Distance)
+    return FieldGoalService.SimulateFieldGoal(Distance)
+end
+
+function GameService.StartKickoff(Match, KickingTeam)
+    local KickoffResult = GameService.SimulateKickoff()
+
+    local ReceivingTeam = if KickingTeam == "Home" then "Away" else "Home"
+
+    Match.Possession = ReceivingTeam
+    Match.BallPosition = math.clamp(
+        65 - KickoffResult.NetDistance,
+        1,
+        50
+    )
+
+    Match.Down = 1
+    Match.YardsToGo = 10
+
+    Match.LastKickoff = KickoffResult
+
+    return KickoffResult
 end
 
 return GameService
