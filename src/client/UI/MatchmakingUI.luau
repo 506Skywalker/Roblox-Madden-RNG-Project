@@ -175,9 +175,8 @@ function MatchmakingUI.Create(PlayerGui)
 
     MatchFound.OnClientEvent:Connect(function(MatchData)
         Searching = false
-        PlayButton.Visible = true
-        CancelButton.Visible = false
         SearchAnimationRunning = false
+        ScreenGui.Enabled = false
 
         StatusLabel.Text = "MATCH FOUND! VS " .. MatchData.Opponent
         StatusLabel.TextColor3 = Color3.fromRGB(100, 220, 140)

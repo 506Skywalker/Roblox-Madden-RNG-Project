@@ -8,6 +8,7 @@ local MatchIdCounter = 0
 local ServerFolder = script.Parent
 local RosterService = require(ServerFolder:WaitForChild("RosterService"))
 local RosterConfig = require(game.ReplicatedStorage.Shared:WaitForChild("RosterConfig"))
+local GameService = require(ServerFolder:WaitForChild("GameService"))
 
 function MatchService.GetCompleteRoster(player)
     local Roster = RosterService.GetRoster(player.UserId)
@@ -67,8 +68,6 @@ function MatchService.RemoveFromQueue(player)
     table.remove(WaitingPlayers, PlayerIndex)
 
     print(player.Name .. " left the matchmaking queue.")
-
-    MatchService.ProcessQueue()
     return true
 end
 
@@ -102,9 +101,12 @@ function MatchService.CreateMatch(Player1, Player2)
     MatchIdCounter += 1
 
     local MatchId = MatchIdCounter
+    local FieldPosition = Vector3.new(1000 + (MatchId - 1) * 600, 11, 1000)
+    local MatchField = GameService.CreateMatchField(MatchId, FieldPosition)
 
     ActiveMatches[MatchId] = {
         Id = MatchId,
+        Field = MatchField,
 
         HomePlayer = Player1,
         AwayPlayer = Player2,
@@ -118,6 +120,12 @@ function MatchService.CreateMatch(Player1, Player2)
 
     print("Match created:", MatchId)
 
+    local Spawned = GameService.SpawnMatchPlayers(ActiveMatches[MatchId])
+
+    if not Spawned then
+        warn("Could not spawn both players for match:", MatchId)
+    end
+
     return ActiveMatches[MatchId]
 end
 
@@ -129,6 +137,22 @@ function MatchService.GetMatch(player)
     end
 
     return nil
+end
+
+function MatchService.EndMatch(MatchId)
+    local Match = ActiveMatches[MatchId]
+
+    if not Match then
+        return false
+    end
+
+    GameService.RemoveMatchField(Match.Field)
+
+    ActiveMatches[MatchId] = nil
+
+    print("Match ended:", MatchId)
+
+    return true
 end
 
 return MatchService

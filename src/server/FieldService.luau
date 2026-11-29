@@ -6,10 +6,10 @@ local YARD_SIZE = 4
 local ENDZONE_LENGTH = 10
 local PLAYING_LENGTH = FIELD_LENGTH - (ENDZONE_LENGTH * 2)
 
-function FieldService.CreateField()
-    local Field = Instance.new("Folder")
-    Field.Name = "FootballField"
-    Field.Parent = workspace
+function FieldService.CreateField(Parent, Position, Name)
+    local Field = Instance.new("Model")
+    Field.Name = Name or "FootballField"
+    Field.Parent = Parent or workspace
 
     -- Surface
     local Grass = Instance.new("Part")
@@ -208,6 +208,10 @@ function FieldService.CreateField()
             HashMark.Parent = Field
         end
     end
+
+    Field:PivotTo(CFrame.new(Position or Vector3.zero))
+
+    return Field
 end
 
 return FieldService
