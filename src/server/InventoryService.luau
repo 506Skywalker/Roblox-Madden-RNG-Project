@@ -1,5 +1,8 @@
 local InventoryService = {}
 
+local DataStoreService = game:GetService("DataStoreService")
+local PlayerDataStore = DataStoreService:GetDataStore("PlayerInventory_V1")
+
 local Inventory = {}
 
 function InventoryService.CreateInventory(playerId)
@@ -65,6 +68,50 @@ function InventoryService.RemoveInventory(playerId)
     Inventory[playerId] = nil
     print("Removed inventory for player with ID: ", playerId)
     return true
+end
+
+function InventoryService.LoadInventory(playerId)
+    local success, data = pcall(function()
+        return PlayerDataStore:GetAsync(tostring(playerId))
+    end)
+
+    if success then
+        if type(data) == "table" then
+            Inventory[playerId] = data
+            print("Loaded inventory for player with ID: ", playerId)
+        else
+            print("No inventory data found for player with ID: ", playerId)
+            Inventory[playerId] = {}
+        end
+
+        return true
+    else
+        warn("Failed to load inventory: ", data)
+        return false
+    end
+end
+
+function InventoryService.SaveInventory(playerId)
+    local playerInventory = Inventory[playerId]
+
+    if not playerInventory then
+        warn("Cannot save: No inventory found for player: ", playerId)
+        return false
+    end
+
+    local success, errorMessage = pcall(function()
+        PlayerDataStore:SetAsync(
+            tostring(playerId), playerInventory
+        )
+    end)
+
+    if success then
+        print("Saved inventory for player: ", playerId)
+        return true
+    else
+        warn("Failed to save inventory: ", errorMessage)
+        return false
+    end
 end
 
 return InventoryService

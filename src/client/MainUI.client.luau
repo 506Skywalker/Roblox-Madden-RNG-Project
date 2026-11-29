@@ -1,5 +1,5 @@
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local InventoryUI = require(script.Parent:WaitForChild("UI"):WaitForChild("InventoryUI"))
 local Player = Players.LocalPlayer
 local PlayerGui = Player:WaitForChild("PlayerGui")
 
@@ -56,9 +56,28 @@ local _ChallengeButton = CreateButton("ChallengeButton", "CHALLENGE")
 
 local _SettingsButton = CreateButton("SettingsButton", "SETTINGS")
 
--- Connect PullButton to open PullClient GUI
-local PullClient = PlayerGui:WaitForChild("PullClientGUI")
+-- Initialize the PullClient and InventoryUI
+local pullClient = PlayerGui:WaitForChild("PullClientGUI")
+local InventoryGUI = InventoryUI.Create(PlayerGui)
 
+-- Tab management
+local function OpenTab(TabToOpen)
+    -- Remember the last opened tab
+    local ShouldOpenTab = not TabToOpen.Enabled
+
+    -- Close all tabs
+    pullClient.Enabled = false
+    InventoryGUI.Enabled = false
+
+    -- Open the selected tab if it was not already open
+    TabToOpen.Enabled = ShouldOpenTab
+end
+
+-- Connect button click events
 _PullButton.MouseButton1Click:Connect(function()
-    PullClient.Enabled = not PullClient.Enabled
+    OpenTab(pullClient)
+end)
+
+_InventoryButton.MouseButton1Click:Connect(function()
+    OpenTab(InventoryGUI)
 end)

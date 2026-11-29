@@ -2,6 +2,33 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerFolder = script.Parent
 local RNGService = require(ServerFolder:WaitForChild("RNGService"))
 local InventoryService = require(ServerFolder:WaitForChild("InventoryService"))
+local Players = game:GetService("Players")
+
+-- Load players
+local LoadedPlayers = {}
+
+local PullCooldowns = {}
+local PULL_COOLDOWN = 2
+
+local function LoadPlayer(player)
+    local success = InventoryService.LoadInventory(player.UserId)
+
+    if not success then
+        warn("Failed to load data for " .. player.Name)
+        player:Kick("Your data could not be loaded. Please rejoin.")
+        return
+    end
+
+    LoadedPlayers[player.UserId] = true
+    print("Successfully loaded data for " .. player.Name)
+end
+
+Players.PlayerAdded:Connect(LoadPlayer)
+
+-- Handle players who joined prior to script and/or error
+for _, player in ipairs(Players:GetPlayers()) do
+    task.spawn(LoadPlayer, player)
+end
 
 -- Create the Remotes folder
 local Remotes = ReplicatedStorage:FindFirstChild("Remotes")
@@ -25,6 +52,21 @@ end
 PullRequest.OnServerInvoke = function(player)
     local playerId = player.UserId
 
+    if not LoadedPlayers[playerId] then
+        warn("Player data has not loaded yet: ", player.Name)
+        return nil
+    end
+
+    local currentTime = os.clock()
+    local lastPull = PullCooldowns[playerId] or 0
+
+    if currentTime - lastPull < PULL_COOLDOWN then
+        warn("Player is pulling too quickly: ", player.Name)
+        return nil
+    end
+
+    PullCooldowns[playerId] = currentTime
+
     -- Generate a random player and add it to the player's inventory
     local randomPlayer = RNGService.GetRandomPlayer()
 
@@ -32,9 +74,79 @@ PullRequest.OnServerInvoke = function(player)
         warn("No player data available to pull.")
         return nil
     end
-    
+
     InventoryService.AddPlayer(playerId, randomPlayer)
 
     -- Send the pulled player data back to the client
     return randomPlayer
 end
+
+-- Create the InventoryRequest RemoteFunction
+local InventoryRequest = Remotes:FindFirstChild("InventoryRequest")
+
+if not InventoryRequest then
+    InventoryRequest = Instance.new("RemoteFunction")
+    InventoryRequest.Name = "InventoryRequest"
+    InventoryRequest.Parent = Remotes
+end
+
+-- Handle the InventoryRequest calls from clients
+InventoryRequest.OnServerInvoke = function(player)
+    local playerId = player.UserId
+
+    if not LoadedPlayers[playerId] then
+        warn("Player data has not loaded yet: ", player.Name)
+        return {}
+    end
+
+    -- Get the player's inventory
+    local inventory = InventoryService.GetInventory(playerId)
+
+    -- Send the inventory data back to the client
+    return inventory
+end
+
+-- Save inventory when player leaves
+Players.PlayerRemoving:Connect(function(player)
+    local playerId = player.UserId
+    PullCooldowns[playerId] = nil
+
+    if LoadedPlayers[playerId] then
+        local success = InventoryService.SaveInventory(playerId)
+
+        if not success then
+            warn("Could not save inventory for: ", player.Name)
+        end
+
+        LoadedPlayers[playerId] = nil
+    end
+end)
+
+-- Backup save for if servers go down
+game:BindToClose(function()
+    local remainingSaves = 0
+
+    for _, player in ipairs(Players:GetPlayers()) do
+        local playerId = player.UserId
+
+        if LoadedPlayers[playerId] then
+            remainingSaves += 1
+            task.spawn(function()
+                local success = InventoryService.SaveInventory(playerId)
+
+                if not success then
+                    warn("Shutdown save failed for player: ", player.Name)
+                end
+
+                remainingSaves -= 1
+            end)
+        end
+    end
+
+    -- Wait for all saves
+    while remainingSaves > 0 do
+        task.wait()
+    end
+
+    print("All player inventory saves completed.")
+end)
