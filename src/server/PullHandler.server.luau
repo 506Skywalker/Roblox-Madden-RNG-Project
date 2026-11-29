@@ -4,6 +4,7 @@ local RNGService = require(ServerFolder:WaitForChild("RNGService"))
 local InventoryService = require(ServerFolder:WaitForChild("InventoryService"))
 local Players = game:GetService("Players")
 local RosterService = require(ServerFolder:WaitForChild("RosterService"))
+local MatchService = require(ServerFolder:WaitForChild("MatchService"))
 
 -- Load players
 local LoadedPlayers = {}
@@ -135,6 +136,33 @@ if not UnequipPlayerRequest then
     UnequipPlayerRequest.Parent = Remotes
 end
 
+-- Create the MatchFound RemoteEvent
+local MatchFound = Remotes:FindFirstChild("MatchFound")
+
+if not MatchFound then
+    MatchFound = Instance.new("RemoteEvent")
+    MatchFound.Name = "MatchFound"
+    MatchFound.Parent = Remotes
+end
+
+-- Create the JoinMatchmaking RemoteEvent
+local JoinMatchmaking = Remotes:FindFirstChild("JoinMatchmaking")
+
+if not JoinMatchmaking then
+    JoinMatchmaking = Instance.new("RemoteEvent")
+    JoinMatchmaking.Name = "JoinMatchmaking"
+    JoinMatchmaking.Parent = Remotes
+end
+
+-- Create the LeaveMatchmaking RemoteEvent
+local LeaveMatchmaking = Remotes:FindFirstChild("LeaveMatchmaking")
+
+if not LeaveMatchmaking then
+    LeaveMatchmaking = Instance.new("RemoteEvent")
+    LeaveMatchmaking.Name = "LeaveMatchmaking"
+    LeaveMatchmaking.Parent = Remotes
+end
+
 -- Handle the InventoryRequest calls from clients
 InventoryRequest.OnServerInvoke = function(player)
     local playerId = player.UserId
@@ -155,6 +183,8 @@ end
 Players.PlayerRemoving:Connect(function(player)
     local playerId = player.UserId
     PullCooldowns[playerId] = nil
+
+    MatchService.RemoveFromQueue(player)
 
     if LoadedPlayers[playerId] then
         local success = InventoryService.SaveInventory(playerId)
@@ -249,3 +279,46 @@ UnequipPlayerRequest.OnServerInvoke = function(player, slot)
 
     return RosterService.UnequipPlayer(playerId, slot)
 end
+
+-- Handle matchmaking requests
+JoinMatchmaking.OnServerEvent:Connect(function(player)
+    local playerId = player.UserId
+
+    if not LoadedPlayers[playerId] then
+        warn("Player data has not loaded yet:", player.Name)
+        return
+    end
+
+    if MatchService.GetMatch(player) then
+        return
+    end
+
+    local success = MatchService.AddToQueue(player)
+
+    if not success then
+        return
+    end
+
+    MatchService.ProcessQueue()
+
+    local Match = MatchService.GetMatch(player)
+
+    if Match then
+        MatchFound:FireClient(Match.HomePlayer, {
+            MatchId = Match.Id,
+            Team = "Home",
+            Opponent = Match.AwayPlayer.Name
+        })
+
+        MatchFound:FireClient(Match.AwayPlayer, {
+            MatchId = Match.Id,
+            Team = "Away",
+            Opponent = Match.HomePlayer.Name
+        })
+    end
+end)
+
+-- Handle leaving matchmaking
+LeaveMatchmaking.OnServerEvent:Connect(function(player)
+    MatchService.RemoveFromQueue(player)
+end)

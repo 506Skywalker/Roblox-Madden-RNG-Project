@@ -1,0 +1,134 @@
+local MatchService = {}
+
+local WaitingPlayers = {}
+local ActiveMatches = {}
+
+local MatchIdCounter = 0
+
+local ServerFolder = script.Parent
+local RosterService = require(ServerFolder:WaitForChild("RosterService"))
+local RosterConfig = require(game.ReplicatedStorage.Shared:WaitForChild("RosterConfig"))
+
+function MatchService.GetCompleteRoster(player)
+    local Roster = RosterService.GetRoster(player.UserId)
+
+    if not Roster then
+        return nil
+    end
+
+    local MatchRoster = {
+        Offense = {},
+        Defense = {}
+    }
+
+    for _, Slot in ipairs(RosterConfig.Offense) do
+        MatchRoster.Offense[Slot] = Roster.Offense[Slot] or {
+            Id = "john_doe",
+            Name = "John Doe",
+            Position = Slot,
+            Rarity = "Common",
+            Rating = 50
+        }
+    end
+
+    for _, Slot in ipairs(RosterConfig.Defense) do
+        MatchRoster.Defense[Slot] = Roster.Defense[Slot] or {
+            Id = "john_doe",
+            Name = "John Doe",
+            Position = Slot,
+            Rarity = "Common",
+            Rating = 50
+        }
+    end
+
+    return MatchRoster
+end
+
+function MatchService.AddToQueue(player)
+    -- Prevent multiple entries
+    if table.find(WaitingPlayers, player) then
+        return false
+    end
+
+    table.insert(WaitingPlayers, player)
+
+    print (player.Name .. " joined the matchmaking queue.")
+
+    return true
+end
+
+function MatchService.RemoveFromQueue(player)
+    local PlayerIndex = table.find(WaitingPlayers, player)
+
+    if not PlayerIndex then
+        return false
+    end
+
+    table.remove(WaitingPlayers, PlayerIndex)
+
+    print(player.Name .. " left the matchmaking queue.")
+
+    MatchService.ProcessQueue()
+    return true
+end
+
+function MatchService.ProcessQueue()
+    while #WaitingPlayers >= 2 do
+        local Player1 = table.remove(WaitingPlayers, 1)
+        local Player2 = table.remove(WaitingPlayers, 1)
+
+        if Player1 and Player2
+            and Player1.Parent == game.Players
+            and Player2.Parent == game.Players then
+
+            local Match = MatchService.CreateMatch(Player1, Player2)
+
+            if not Match then
+                warn("Failed to create match.")
+            end
+        end
+    end
+end
+
+function MatchService.CreateMatch(Player1, Player2)
+    local HomeRoster = MatchService.GetCompleteRoster(Player1)
+    local AwayRoster = MatchService.GetCompleteRoster(Player2)
+
+    if not HomeRoster or not AwayRoster then
+        warn("Cannot create match: One or both players have incomplete rosters.")
+        return nil
+    end
+
+    MatchIdCounter += 1
+
+    local MatchId = MatchIdCounter
+
+    ActiveMatches[MatchId] = {
+        Id = MatchId,
+
+        HomePlayer = Player1,
+        AwayPlayer = Player2,
+
+        HomeRoster = HomeRoster,
+        AwayRoster = AwayRoster,
+
+        Possession = "Home",
+        Status = "Setup"
+    }
+
+    print("Match created:", MatchId)
+
+    return ActiveMatches[MatchId]
+end
+
+function MatchService.GetMatch(player)
+    for _, Match in pairs(ActiveMatches) do
+        if Match.HomePlayer == player or Match.AwayPlayer == player then
+            return Match
+        end
+    end
+
+    return nil
+end
+
+return MatchService
