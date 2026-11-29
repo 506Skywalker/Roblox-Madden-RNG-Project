@@ -17,6 +17,7 @@
 
     "StarterPlayer": {
       "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
         "Client": {
           "$path": "src/client"
         }
@@ -48,6 +49,10 @@
             512
           ]
         }
+      },
+
+      "MatchFields": {
+        "$className": "Folder"
       }
     },
     "Lighting": {
