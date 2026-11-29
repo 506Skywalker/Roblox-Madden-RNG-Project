@@ -152,6 +152,55 @@ function MatchService.GetMatch(player)
     return nil
 end
 
+-- Handle a player forfeiting their match
+function MatchService.ForfeitMatch(player)
+    -- Find the player's active match
+    local Match = MatchService.GetMatch(player)
+
+    if not Match or Match.Status == "Ended" then
+        return nil
+    end
+
+    -- Determine the winning player and team
+    local Winner
+    local WinnerTeam
+
+    if player == Match.HomePlayer then
+        Winner = Match.AwayPlayer
+        WinnerTeam = "Away"
+    else
+        Winner = Match.HomePlayer
+        WinnerTeam = "Home"
+    end
+
+    -- Prepare the match result
+    local Result = {
+        MatchId = Match.Id,
+        Winner = Winner.Name,
+        WinnerTeam = WinnerTeam,
+        Loser = player.Name,
+        Reason = "Forfeit",
+        Score = Match.Score
+    }
+
+    -- Mark the match as ended
+    Match.Status = "Ended"
+
+    -- Return both players to the hub
+    for _, MatchPlayer in ipairs({Match.HomePlayer, Match.AwayPlayer}) do
+        local Character = MatchPlayer.Character
+
+        if Character then
+            Character:PivotTo(CFrame.new(0, 5, 0))
+        end
+    end
+
+    -- Remove the match and its field
+    MatchService.EndMatch(Match.Id)
+
+    return Result
+end
+
 function MatchService.EndMatch(MatchId)
     local Match = ActiveMatches[MatchId]
 

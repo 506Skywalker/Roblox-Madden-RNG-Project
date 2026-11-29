@@ -1,4 +1,3 @@
-
 local CoinFlipUI = {}
 
 local Players = game:GetService("Players")
@@ -20,6 +19,8 @@ function CoinFlipUI.Create(PlayerGui)
     ScreenGui.ResetOnSpawn = false
     ScreenGui.Enabled = false
     ScreenGui.Parent = PlayerGui
+
+    local MatchHUDGUI = PlayerGui:WaitForChild("MatchHUD")
 
     -- Create main frame
     local MainFrame = Instance.new("Frame")
@@ -209,6 +210,10 @@ function CoinFlipUI.Create(PlayerGui)
 
             StatusLabel.Text = Data.Winner .. " chose to " ..
                 string.upper(Data.Choice) .. "!"
+
+            -- Close the coin flip UI and show the match HUD
+            ScreenGui.Enabled = false
+            MatchHUDGUI.Enabled = true
         end
     end)
 

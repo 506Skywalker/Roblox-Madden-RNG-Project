@@ -164,19 +164,49 @@ if not LeaveMatchmaking then
 end
 
 -- Create the CoinFlipCall RemoteEvent
-local CoinFlipCall = Instance.new("RemoteEvent")
-CoinFlipCall.Name = "CoinFlipCall"
-CoinFlipCall.Parent = Remotes
+local CoinFlipCall = Remotes:FindFirstChild("CoinFlipCall")
+
+if not CoinFlipCall then
+    CoinFlipCall = Instance.new("RemoteEvent")
+    CoinFlipCall.Name = "CoinFlipCall"
+    CoinFlipCall.Parent = Remotes
+end
 
 -- Create the CoinFlipResult RemoteEvent
-local CoinFlipResult = Instance.new("RemoteEvent")
-CoinFlipResult.Name = "CoinFlipResult"
-CoinFlipResult.Parent = Remotes
+local CoinFlipResult = Remotes:FindFirstChild("CoinFlipResult")
+
+if not CoinFlipResult then
+    CoinFlipResult = Instance.new("RemoteEvent")
+    CoinFlipResult.Name = "CoinFlipResult"
+    CoinFlipResult.Parent = Remotes
+end
 
 -- Create the CoinFlipChoice RemoteEvent
-local CoinFlipChoice = Instance.new("RemoteEvent")
-CoinFlipChoice.Name = "CoinFlipChoice"
-CoinFlipChoice.Parent = Remotes
+local CoinFlipChoice = Remotes:FindFirstChild("CoinFlipChoice")
+
+if not CoinFlipChoice then
+    CoinFlipChoice = Instance.new("RemoteEvent")
+    CoinFlipChoice.Name = "CoinFlipChoice"
+    CoinFlipChoice.Parent = Remotes
+end
+
+-- Create the ForfeitRequest RemoteEvent
+local ForfeitRequest = Remotes:FindFirstChild("ForfeitRequest")
+
+if not ForfeitRequest then
+    ForfeitRequest = Instance.new("RemoteEvent")
+    ForfeitRequest.Name = "ForfeitRequest"
+    ForfeitRequest.Parent = Remotes
+end
+
+-- Create the MatchEnded RemoteEvent
+local MatchEnded = Remotes:FindFirstChild("MatchEnded")
+
+if not MatchEnded then
+    MatchEnded = Instance.new("RemoteEvent")
+    MatchEnded.Name = "MatchEnded"
+    MatchEnded.Parent = Remotes
+end
 
 -- Handle the InventoryRequest calls from clients
 InventoryRequest.OnServerInvoke = function(player)
@@ -364,4 +394,25 @@ CoinFlipChoice.OnServerEvent:Connect(function(player, Choice)
 
     CoinFlipResult:FireClient(Match.HomePlayer, Result)
     CoinFlipResult:FireClient(Match.AwayPlayer, Result)
+end)
+
+-- Handle a player forfeiting their match
+ForfeitRequest.OnServerEvent:Connect(function(player)
+    -- Find the player's active match
+    local Match = MatchService.GetMatch(player)
+
+    if not Match then
+        return
+    end
+
+    -- End the match and determine the winner
+    local Result = MatchService.ForfeitMatch(player)
+
+    if not Result then
+        return
+    end
+
+    -- Send the result to both players
+    MatchEnded:FireClient(Match.HomePlayer, Result)
+    MatchEnded:FireClient(Match.AwayPlayer, Result)
 end)

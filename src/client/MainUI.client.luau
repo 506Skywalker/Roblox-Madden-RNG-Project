@@ -3,8 +3,12 @@ local InventoryUI = require(script.Parent:WaitForChild("UI"):WaitForChild("Inven
 local RosterUI = require(script.Parent:WaitForChild("UI"):WaitForChild("RosterUI"))
 local MatchmakingUI = require(script.Parent:WaitForChild("UI"):WaitForChild("MatchmakingUI"))
 local CoinFlipUI = require(script.Parent:WaitForChild("UI"):WaitForChild("CoinFlipUI"))
+local MatchHUD = require(script.Parent:WaitForChild("UI"):WaitForChild("MatchHUD"))
 local Player = Players.LocalPlayer
 local PlayerGui = Player:WaitForChild("PlayerGui")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local MatchFound = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("MatchFound")
+local MatchEnded = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("MatchEnded")
 
 -- Create GUI
 local ScreenGui = Instance.new("ScreenGui")
@@ -22,6 +26,16 @@ TopBarFrame.AnchorPoint = Vector2.new(0, 0)
 TopBarFrame.BackgroundColor3 = Color3.fromRGB(16, 27, 44)
 TopBarFrame.BorderSizePixel = 0
 TopBarFrame.Parent = ScreenGui
+
+-- Hide the hub bar when a match starts
+MatchFound.OnClientEvent:Connect(function()
+    TopBarFrame.Visible = false
+end)
+
+-- Show the hub bar when a match ends
+MatchEnded.OnClientEvent:Connect(function()
+    TopBarFrame.Visible = true
+end)
 
 -- Button Layout
 local buttonLayout = Instance.new("UIListLayout")
@@ -66,6 +80,7 @@ local pullClient = PlayerGui:WaitForChild("PullClientGUI")
 local InventoryGUI = InventoryUI.Create(PlayerGui)
 local RosterGUI = RosterUI.Create(PlayerGui)
 local MatchmakingGUI = MatchmakingUI.Create(PlayerGui)
+local MatchHUDGUI = MatchHUD.Create(PlayerGui)
 local CoinFlipGUI = CoinFlipUI.Create(PlayerGui)
 
 -- Tab management
@@ -78,7 +93,6 @@ local function OpenTab(TabToOpen)
     InventoryGUI.Enabled = false
     RosterGUI.Enabled = false
     MatchmakingGUI.Enabled = false
-    CoinFlipGUI.Enabled = false
 
     -- Open the selected tab if it was not already open
     TabToOpen.Enabled = ShouldOpenTab
