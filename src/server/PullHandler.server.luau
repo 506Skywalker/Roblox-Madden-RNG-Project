@@ -93,6 +93,33 @@ if not InventoryRequest then
     InventoryRequest.Parent = Remotes
 end
 
+-- Create the RosterRequest RemoteFunction
+local RosterRequest = Remotes:FindFirstChild("RosterRequest")
+
+if not RosterRequest then
+    RosterRequest = Instance.new("RemoteFunction")
+    RosterRequest.Name = "RosterRequest"
+    RosterRequest.Parent = Remotes
+end
+
+-- Create CompatiblePlayersRequest RemoteFunction
+local CompatiblePlayersRequest = Remotes:FindFirstChild("CompatiblePlayersRequest")
+
+if not CompatiblePlayersRequest then
+    CompatiblePlayersRequest = Instance.new("RemoteFunction")
+    CompatiblePlayersRequest.Name = "CompatiblePlayersRequest"
+    CompatiblePlayersRequest.Parent = Remotes
+end
+
+-- Create the EquipPlayerRequest RemoteFunction
+local EquipPlayerRequest = Remotes:FindFirstChild("EquipPlayerRequest")
+
+if not EquipPlayerRequest then
+    EquipPlayerRequest = Instance.new("RemoteFunction")
+    EquipPlayerRequest.Name = "EquipPlayerRequest"
+    EquipPlayerRequest.Parent = Remotes
+end
+
 -- Handle the InventoryRequest calls from clients
 InventoryRequest.OnServerInvoke = function(player)
     local playerId = player.UserId
@@ -154,33 +181,6 @@ game:BindToClose(function()
     print("All player inventory saves completed.")
 end)
 
--- Create the RosterRequest RemoteFunction
-local RosterRequest = Remotes:FindFirstChild("RosterRequest")
-
-if not RosterRequest then
-    RosterRequest = Instance.new("RemoteFunction")
-    RosterRequest.Name = "RosterRequest"
-    RosterRequest.Parent = Remotes
-end
-
--- Create CompatiblePlayersRequest RemoteFunction
-local CompatiblePlayersRequest = Remotes:FindFirstChild("CompatiblePlayersRequest")
-
-if not CompatiblePlayersRequest then
-    CompatiblePlayersRequest = Instance.new("RemoteFunction")
-    CompatiblePlayersRequest.Name = "CompatiblePlayersRequest"
-    CompatiblePlayersRequest.Parent = Remotes
-end
-
--- Create the EquipPlayerRequest RemoteFunction
-local EquipPlayerRequest = Remotes:FindFirstChild("EquipPlayerRequest")
-
-if not EquipPlayerRequest then
-    EquipPlayerRequest = Instance.new("RemoteFunction")
-    EquipPlayerRequest.Name = "EquipPlayerRequest"
-    EquipPlayerRequest.Parent = Remotes
-end
-
 -- Handle compatible player requests
 CompatiblePlayersRequest.OnServerInvoke = function(player, slot)
     local playerId = player.UserId
@@ -197,8 +197,19 @@ EquipPlayerRequest.OnServerInvoke = function(player, playerData, slot)
     local playerId = player.UserId
 
     if not LoadedPlayers[playerId] then
-        return {}
+        return false
     end
 
     return RosterService.EquipPlayer(playerId, playerData, slot)
+end
+
+-- Handle roster requests
+RosterRequest.OnServerInvoke = function(player)
+    local playerId = player.UserId
+
+    if not LoadedPlayers[playerId] then
+        return nil
+    end
+
+    return RosterService.GetRoster(playerId)
 end

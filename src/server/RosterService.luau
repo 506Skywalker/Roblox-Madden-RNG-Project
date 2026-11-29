@@ -34,23 +34,29 @@ end
 
 function RosterService.EquipPlayer(playerId, playerData, slot)
     local playerRoster = Rosters[playerId]
+    local playerInventory = InventoryService.GetInventory(playerId)
 
-    if not playerRoster then
+    if not playerRoster or not playerInventory then
         warn("No roster found for player: ", playerId)
         return false
     end
 
-    local playerInventory = InventoryService.GetInventory(playerId)
-    local ownsPlayer = false
+    if type(playerData) ~= "table" or type(playerData.Id) ~= "string" then
+        warn("Invalid player data.")
+        return false
+    end
 
-    for _, ownedPlayer in ipairs(playerInventory) do
-        if ownedPlayer.Id == playerData.Id then
-            ownsPlayer = true
+    -- Find the player in inventory
+    local ownedPlayer = nil
+
+    for _, inventoryPlayer in ipairs(playerInventory) do
+        if inventoryPlayer.Id == playerData.Id then
+            ownedPlayer = inventoryPlayer
             break
         end
     end
 
-    if not ownsPlayer then
+    if not ownedPlayer then
         warn("Player does not own this football player.")
         return false
     end
@@ -68,7 +74,7 @@ function RosterService.EquipPlayer(playerId, playerData, slot)
 
     local requiredPosition = SlotPositions[slot] or slot
 
-    if playerData.Position ~= requiredPosition then
+    if ownedPlayer.Position ~= requiredPosition then
         warn("Player position does not match roster slot.")
         return false
     end
@@ -76,14 +82,14 @@ function RosterService.EquipPlayer(playerId, playerData, slot)
     -- Check if this player is already equipped elsewhere
     for _, section in pairs(playerRoster) do
         for equippedSlot, equippedPlayer in pairs(section) do
-            if equippedPlayer.Id == playerData.Id and equippedSlot ~= slot then
+            if equippedPlayer.Id == ownedPlayer.Id and equippedSlot ~= slot then
                 warn("Player is already equipped in another slot.")
                 return false
             end
         end
     end
 
-    rosterSection[slot] = playerData
+    rosterSection[slot] = ownedPlayer
 
     return true
 end
@@ -119,8 +125,9 @@ end
 
 function RosterService.GetCompatiblePlayers(playerId, slot)
     local playerInventory = InventoryService.GetInventory(playerId)
+    local playerRoster = Rosters[playerId]
 
-    if not playerInventory then
+    if not playerInventory or not playerRoster then
         return {}
     end
 
@@ -132,9 +139,21 @@ function RosterService.GetCompatiblePlayers(playerId, slot)
 
     local requiredPosition = SlotPositions[slot] or slot
     local compatiblePlayers = {}
+    local equippedPlayers = {}
 
+    -- Find already equipped
+    for _, section in pairs(playerRoster) do
+        for equippedSlot, equippedPlayer in pairs(section) do
+            if equippedSlot ~= slot then
+                equippedPlayers[equippedPlayer.Id] = true
+            end
+        end
+    end
+
+    -- Find compatible players
     for _, playerData in ipairs(playerInventory) do
-        if playerData.Position == requiredPosition then
+        if playerData.Position == requiredPosition
+            and not equippedPlayers[playerData.Id] then
             table.insert(compatiblePlayers, playerData)
         end
     end

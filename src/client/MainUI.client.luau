@@ -1,5 +1,6 @@
 local Players = game:GetService("Players")
 local InventoryUI = require(script.Parent:WaitForChild("UI"):WaitForChild("InventoryUI"))
+local RosterUI = require(script.Parent:WaitForChild("UI"):WaitForChild("RosterUI"))
 local Player = Players.LocalPlayer
 local PlayerGui = Player:WaitForChild("PlayerGui")
 
@@ -52,6 +53,8 @@ local _PullButton = CreateButton("PullButton", "PULL")
 
 local _InventoryButton = CreateButton("InventoryButton", "INVENTORY")
 
+local _RosterButton = CreateButton("RosterButton", "ROSTER")
+
 local _ChallengeButton = CreateButton("ChallengeButton", "CHALLENGE")
 
 local _SettingsButton = CreateButton("SettingsButton", "SETTINGS")
@@ -59,6 +62,7 @@ local _SettingsButton = CreateButton("SettingsButton", "SETTINGS")
 -- Initialize the PullClient and InventoryUI
 local pullClient = PlayerGui:WaitForChild("PullClientGUI")
 local InventoryGUI = InventoryUI.Create(PlayerGui)
+local RosterGUI = RosterUI.Create(PlayerGui)
 
 -- Tab management
 local function OpenTab(TabToOpen)
@@ -68,6 +72,7 @@ local function OpenTab(TabToOpen)
     -- Close all tabs
     pullClient.Enabled = false
     InventoryGUI.Enabled = false
+    RosterGUI.Enabled = false
 
     -- Open the selected tab if it was not already open
     TabToOpen.Enabled = ShouldOpenTab
@@ -80,4 +85,8 @@ end)
 
 _InventoryButton.MouseButton1Click:Connect(function()
     OpenTab(InventoryGUI)
+end)
+
+_RosterButton.MouseButton1Click:Connect(function()
+    OpenTab(RosterGUI)
 end)

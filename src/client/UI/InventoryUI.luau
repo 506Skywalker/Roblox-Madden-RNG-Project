@@ -102,11 +102,6 @@ function InventoryUI.Create(PlayerGui)
     InventoryCorner.CornerRadius = UDim.new(0, 8)
     InventoryCorner.Parent = InventoryScrollingFrame
 
-    local InventoryStroke = Instance.new("UIStroke")
-    InventoryStroke.Thickness = 1
-    InventoryStroke.Color = Color3.fromRGB(65, 95, 125)
-    InventoryStroke.Parent = InventoryScrollingFrame
-
     local InventoryPadding = Instance.new("UIPadding")
     InventoryPadding.PaddingTop = UDim.new(0, 10)
     InventoryPadding.PaddingBottom = UDim.new(0, 10)
