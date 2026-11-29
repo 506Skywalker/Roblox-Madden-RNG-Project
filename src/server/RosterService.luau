@@ -202,7 +202,7 @@ function RosterService.SaveRoster(playerId)
     end
 
     local success, errorMessage = pcall(function()
-        RosterDataStore.SetAsync(tostring(playerId), playerRoster)
+        RosterDataStore:SetAsync(tostring(playerId), playerRoster)
     end)
 
     if not success then
