@@ -20,7 +20,13 @@ local function LoadPlayer(player)
         return
     end
 
-    RosterService.CreateRoster(player.UserId)
+    local rosterSuccess = RosterService.LoadRoster(player.UserId)
+
+    if not rosterSuccess then
+        warn("Failed to load roster for " .. player.Name)
+        player:Kick("Your roster data could not be loaded. Please rejoin.")
+        return
+    end
 
     LoadedPlayers[player.UserId] = true
     print("Successfully loaded data for " .. player.Name)
@@ -143,9 +149,14 @@ Players.PlayerRemoving:Connect(function(player)
 
     if LoadedPlayers[playerId] then
         local success = InventoryService.SaveInventory(playerId)
+        local rosterSuccess = RosterService.SaveRoster(playerId)
 
         if not success then
             warn("Could not save inventory for: ", player.Name)
+        end
+
+        if not rosterSuccess then
+            warn("Could not save roster for: ", player.Name)
         end
 
         LoadedPlayers[playerId] = nil
@@ -163,8 +174,13 @@ game:BindToClose(function()
             remainingSaves += 1
             task.spawn(function()
                 local success = InventoryService.SaveInventory(playerId)
+                local rosterSuccess = RosterService.SaveRoster(playerId)
 
                 if not success then
+                    warn("Shutdown save failed for player: ", player.Name)
+                end
+
+                if not rosterSuccess then
                     warn("Shutdown save failed for player: ", player.Name)
                 end
 

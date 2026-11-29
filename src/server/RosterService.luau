@@ -5,6 +5,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local RosterConfig = require(Shared:WaitForChild("RosterConfig"))
 local ServerFolder = script.Parent
 local InventoryService = require(ServerFolder:WaitForChild("InventoryService"))
+local DataStoreService = game:GetService("DataStoreService")
+local RosterDataStore = DataStoreService:GetDataStore("PlayerRosters_V1")
 
 local SlotPositions = {
     WR1 = "WR",
@@ -19,7 +21,10 @@ local SlotPositions = {
     MLB = "LB",
 
     CB1 = "CB",
-    CB2 = "CB"
+    CB2 = "CB",
+
+    LE = "DE",
+    RE = "DE"
 }
 
 function RosterService.CreateRoster(playerId)
@@ -163,6 +168,50 @@ function RosterService.GetCompatiblePlayers(playerId, slot)
     end)
 
     return compatiblePlayers
+end
+
+function RosterService.LoadRoster(playerId)
+    local success, data = pcall(function(...)
+        return RosterDataStore:GetAsync(tostring(playerId))
+    end)
+
+    if not success then
+        warn("Failed to load roster for player: ", playerId)
+        return false
+    end
+
+    if type(data) == "table" then
+        Rosters[playerId] = {
+            Offense = type(data.Offense) == "table" and data.Offense or {},
+            Defense = type(data.Defense) == "table" and data.Defense or {}
+        }
+    else
+        RosterService.CreateRoster(playerId)
+    end
+
+    print("Loaded roster for player: ", playerId)
+    return true
+end
+
+function RosterService.SaveRoster(playerId)
+    local playerRoster = Rosters[playerId]
+
+    if not playerRoster then
+        warn("Cannot save: No roster found for player: ", playerId)
+        return false
+    end
+
+    local success, errorMessage = pcall(function()
+        RosterDataStore.SetAsync(tostring(playerId), playerRoster)
+    end)
+
+    if not success then
+        warn("Failed to save roster: ", errorMessage)
+        return false
+    end
+
+    print("Saved roster for player: ", playerId)
+    return true
 end
 
 return RosterService
