@@ -126,6 +126,15 @@ if not EquipPlayerRequest then
     EquipPlayerRequest.Parent = Remotes
 end
 
+-- Create the UnequipPlayerRequest RemoteFunction
+local UnequipPlayerRequest = Remotes:FindFirstChild("UnequipPlayerRequest")
+
+if not UnequipPlayerRequest then
+    UnequipPlayerRequest = Instance.new("RemoteFunction")
+    UnequipPlayerRequest.Name = "UnequipPlayerRequest"
+    UnequipPlayerRequest.Parent = Remotes
+end
+
 -- Handle the InventoryRequest calls from clients
 InventoryRequest.OnServerInvoke = function(player)
     local playerId = player.UserId
@@ -228,4 +237,15 @@ RosterRequest.OnServerInvoke = function(player)
     end
 
     return RosterService.GetRoster(playerId)
+end
+
+-- Handle player unequipping requests
+UnequipPlayerRequest.OnServerInvoke = function(player, slot)
+    local playerId = player.UserId
+
+    if not LoadedPlayers[playerId] then
+        return false
+    end
+
+    return RosterService.UnequipPlayer(playerId, slot)
 end

@@ -5,6 +5,9 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local CompatiblePlayersRequest = Remotes:WaitForChild("CompatiblePlayersRequest")
 local EquipPlayerRequest = Remotes:WaitForChild("EquipPlayerRequest")
+local UnequipPlayerRequest = Remotes:WaitForChild("UnequipPlayerRequest")
+
+local RosterRequest = Remotes:WaitForChild("RosterRequest")
 
 function RosterUI.Create(PlayerGui)
     local SelectedSlot = nil
@@ -152,6 +155,24 @@ function RosterUI.Create(PlayerGui)
             0, 0, 0, PlayerListLayout.AbsoluteContentSize.Y + 10)
     end)
 
+    -- Unequip Button
+    local UnequipButton = Instance.new("TextButton")
+    UnequipButton.Name = "UnequipButton"
+    UnequipButton.Size = UDim2.new(0, 120, 0, 35)
+    UnequipButton.Position = UDim2.new(0, 10, 1, -45)
+    UnequipButton.BackgroundColor3 = Color3.fromRGB(180, 50, 50)
+    UnequipButton.Text = "Unequip"
+    UnequipButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+    UnequipButton.TextSize = 16
+    UnequipButton.Font = Enum.Font.GothamBold
+    UnequipButton.Visible = false
+    UnequipButton.ZIndex = 4
+    UnequipButton.Parent = SelectionFrame
+
+    local UnequipCorner = Instance.new("UICorner")
+    UnequipCorner.CornerRadius = UDim.new(0, 8)
+    UnequipCorner.Parent = UnequipButton
+
     -- Clear Player List
     local function ClearPlayerList()
         for _, child in ipairs(PlayerList:GetChildren()) do
@@ -244,6 +265,28 @@ function RosterUI.Create(PlayerGui)
     CloseCorner.CornerRadius = UDim.new(0, 8)
     CloseCorner.Parent = CloseButton
 
+    -- Main Roster Close Button
+    local RosterCloseButton = Instance.new("TextButton")
+    RosterCloseButton.Name = "RosterCloseButton"
+    RosterCloseButton.Size = UDim2.new(0, 35, 0, 35)
+    RosterCloseButton.Position = UDim2.new(1, -45, 0, 8)
+    RosterCloseButton.BackgroundColor3 = Color3.fromRGB(180, 50, 50)
+    RosterCloseButton.Text = "X"
+    RosterCloseButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+    RosterCloseButton.TextSize = 18
+    RosterCloseButton.Font = Enum.Font.GothamBold
+    RosterCloseButton.ZIndex = 4
+    RosterCloseButton.Parent = MainFrame
+
+    local RosterCloseCorner = Instance.new("UICorner")
+    RosterCloseCorner.CornerRadius = UDim.new(0, 8)
+    RosterCloseCorner.Parent = RosterCloseButton
+
+    RosterCloseButton.MouseButton1Click:Connect(function()
+        ScreenGui.Enabled = false
+    end)
+
+    -- Makes the buttons in Roster
     local function CreatePositionButtons(Positions, ParentFrame)
         for index, position in ipairs(Positions) do
             local PositionButton = Instance.new("TextButton")
@@ -272,9 +315,75 @@ function RosterUI.Create(PlayerGui)
                 SelectedSlot = position
                 SelectionFrame.Visible = true
                 LoadCompatiblePlayers(position)
+
+                UnequipButton.Visible = not PositionButton.Text:find("Empty")
             end)
         end
     end
+
+    -- Load a saved Roster to the UI
+    local function LoadRoster()
+        local success, roster = pcall(function(...)
+            return RosterRequest:InvokeServer()
+        end)
+
+        if not success or not roster then
+            warn("Failed to load roster: ", roster)
+            return
+        end
+
+        for slot, playerData in pairs(roster.Offense) do
+            local PositionButton = PositionButtons[slot]
+
+            if PositionButton then
+                PositionButton.Text = slot .. "\n"
+                .. playerData.Name .. " | OVR "
+                .. tostring(playerData.Rating)
+            end
+        end
+
+        for slot, playerData in pairs(roster.Defense) do
+            local PositionButton = PositionButtons[slot]
+
+            if PositionButton then
+                PositionButton.Text = slot .. "\n"
+                .. playerData.Name .. " | OVR "
+                .. tostring(playerData.Rating)
+            end
+        end
+    end
+
+    local function UnequipPlayer(slot)
+        local success, unequipped = pcall(function()
+            return UnequipPlayerRequest:InvokeServer(slot)
+        end)
+
+        if not success then
+            warn("Failed to unequip player:", unequipped)
+            return
+        end
+
+        if unequipped then
+            local PositionButton = PositionButtons[slot]
+
+            if PositionButton then
+                PositionButton.Text = slot .. "\nEmpty"
+            end
+        end
+    end
+
+    UnequipButton.MouseButton1Click:Connect(function()
+        if SelectedSlot then
+            local PositionButton = PositionButtons[SelectedSlot]
+
+            UnequipPlayer(SelectedSlot)
+
+            if PositionButton and PositionButton.Text:find("Empty") then
+                SelectionFrame.Visible = false
+                UnequipButton.Visible = false
+            end
+        end
+    end)
 
     CloseButton.MouseButton1Click:Connect(function()
         SelectionFrame.Visible = false
@@ -298,6 +407,8 @@ function RosterUI.Create(PlayerGui)
 
     CreatePositionButtons(OffensePositions, OffenseFrame)
     CreatePositionButtons(DefensePositions, DefenseFrame)
+
+    LoadRoster()
 
     return ScreenGui
 end
