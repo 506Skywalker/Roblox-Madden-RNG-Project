@@ -72,7 +72,8 @@ You can play the current build of the game here: https://www.roblox.com/games/10
 - [ ] Add more players
 - [ ] Play against AI mode
 - [ ] More accurate simulations
-- [ ] Better animations and visuals
+- [X] Better visuals: Improved field design and better UI visuals
+- [ ] Better animations
 - [ ] Stat showcasing and menu/rankings
 
 ## Author
