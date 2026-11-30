@@ -25,7 +25,7 @@ The game currently includes:
 ## Tech Stack
 
 - **Language:** Luau
-- **Libraries:** 
+- **Roblox Services:** 
   - DataStoreService
   - ReplicatedStorage
   - Players
@@ -39,14 +39,19 @@ The game currently includes:
 
 ## Setup
 
-Clone the repository:
+Follow these steps to download and open the game in Roblox Studio.
 
-```bash
-git clone https://github.com/506Skywalker/Roblox-Madden-RNG-project.git
-cd Roblox-Madden-RNG-project
-```
+1. Download and install [Roblox Studio](https://create.roblox.com/).
+2. Go to the [GitHub repository](https://github.com/506Skywalker/Roblox-Madden-RNG-project).
+3. Click the green **Code** button.
+4. Select **Download ZIP**.
+5. Extract the downloaded ZIP file to a location on your computer.
+6. Open Roblox Studio.
+7. Click **File → Open from File**.
+8. Navigate to the extracted project folder and select `Football-RNG.rbxl`.
+9. The game should now open in Roblox Studio.
 
-Once the Roblox Studio file is added, open it in Roblox Studio
+You can now explore the project and run the game using the **Play** button in Roblox Studio.
 
 ## Usage
 
