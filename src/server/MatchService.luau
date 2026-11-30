@@ -9,6 +9,7 @@ local ServerFolder = script.Parent
 local RosterService = require(ServerFolder:WaitForChild("RosterService"))
 local RosterConfig = require(game.ReplicatedStorage.Shared:WaitForChild("RosterConfig"))
 local GameService = require(ServerFolder:WaitForChild("GameService"))
+local BallService = require(ServerFolder:WaitForChild("BallService"))
 
 function MatchService.GetCompleteRoster(player)
     local Roster = RosterService.GetRoster(player.UserId)
@@ -195,7 +196,7 @@ function MatchService.ForfeitMatch(player)
     return Result
 end
 
--- Process an offensive play for the player with possession
+-- Process a snap request
 function MatchService.ProcessPlay(player)
     -- Find the player's active match
     local Match = MatchService.GetMatch(player)
@@ -208,29 +209,47 @@ function MatchService.ProcessPlay(player)
     -- Determine which team the player belongs to
     local PlayerTeam = if player == Match.HomePlayer then "Home" else "Away"
 
-    -- Only allow the team with possession to make a play
+    -- Only allow the team with possession to snap
     if PlayerTeam ~= Match.Possession then
         return nil
     end
 
-    -- Simulate the play
-    local PlayResult = GameService.SimulatePlay(Match)
-
-    if not PlayResult then
+    -- Prevent another snap while a play is active
+    if Match.PlayActive then
         return nil
     end
 
-    -- Refresh player positions if possession changes
-    if PlayResult.Result == "TurnoverOnDowns" then
-        GameService.SpawnMatchPlayers(Match)
+    -- Find the quarterback
+    local Character = player.Character
+
+    if not Character then
+        return nil
     end
 
-    -- Include updated match information
-    PlayResult.Possession = Match.Possession
-    PlayResult.Score = Match.Score
-    PlayResult.Quarter = Match.Quarter
+    -- Find the football
+    local Ball = Match.BallPart
 
-    return PlayResult
+    if not Ball or not Ball.Parent then
+        return nil
+    end
+
+    -- Give the quarterback possession of the football
+    local Attached = BallService.AttachBall(Ball, Character)
+
+    if not Attached then
+        return nil
+    end
+
+    -- Mark the play as active
+    Match.PlayActive = true
+
+    return {
+        Result = "Snap",
+        MatchId = Match.Id,
+        Possession = Match.Possession,
+        Down = Match.Down,
+        YardsToGo = Match.YardsToGo
+    }
 end
 
 function MatchService.EndMatch(MatchId)
@@ -339,6 +358,7 @@ function MatchService.ChooseKickoff(player, Choice)
     -- Send the kickoff results to both players
     return {
         Stage = "Choice",
+        MatchId = Match.Id,
         Winner = player.Name,
         Choice = Choice,
         KickoffTeam = Match.KickoffTeam,

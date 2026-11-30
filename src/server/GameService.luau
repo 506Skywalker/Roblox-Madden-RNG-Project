@@ -10,6 +10,7 @@ local FieldService = require(ServerFolder:WaitForChild("FieldService"))
 
 local KickoffService = require(ServerFolder:WaitForChild("KickoffService"))
 local FieldGoalService = require(ServerFolder:WaitForChild("FieldGoalService"))
+local BallService = require(ServerFolder:WaitForChild("BallService"))
 
 -- Create an AI player using a Roblox avatar rig
 function GameService.CreateAIPlayer(Position, SpawnPosition, Parent, Side)
@@ -35,9 +36,37 @@ function GameService.CreateAIPlayer(Position, SpawnPosition, Parent, Side)
     return AIPlayer
 end
 
+-- Get the world position of the line of scrimmage
+function GameService.GetLineOfScrimmagePosition(Match)
+    -- Make sure the match and field exist
+    if not Match or not Match.Field then
+        return nil
+    end
+
+    -- Get the center of the field
+    local FieldPosition = Match.Field:GetPivot().Position
+
+    -- Determine which direction the offense is attacking
+    local Direction = if Match.Possession == "Home" then -1 else 1
+
+    -- Convert the ball position from yards into studs
+    local ZOffset = (Match.BallPosition - 50) * 4 * Direction
+
+    -- Return the line of scrimmage position
+    return FieldPosition + Vector3.new(0, 0, ZOffset)
+end
+
 -- Get the formation positions for a team
-function GameService.GetFormationPositions(Field, Team, Side)
-    local FieldPosition = Field:GetPivot().Position
+function GameService.GetFormationPositions(Field, Team, Side, Match)
+    -- Get the line of scrimmage position
+    local FieldPosition = if Match
+        then GameService.GetLineOfScrimmagePosition(Match)
+        else Field:GetPivot().Position
+
+    if not FieldPosition then
+        return {}
+    end
+
     local Positions = {}
 
     -- Determine which direction this side faces
@@ -75,7 +104,7 @@ function GameService.GetFormationPositions(Field, Team, Side)
         }
     end
 
-    -- Move the formation to the correct side of the field
+    -- Move the formation relative to the line of scrimmage
     for Position, Offset in pairs(Positions) do
         Positions[Position] = FieldPosition + Vector3.new(
             Offset.X,
@@ -93,7 +122,8 @@ function GameService.SpawnAITeam(Match, Team, HumanPosition, Side)
     local FormationPositions = GameService.GetFormationPositions(
         Match.Field,
         Team,
-        Side
+        Side,
+        Match
     )
 
     -- Get the correct roster positions
@@ -181,7 +211,8 @@ function GameService.PositionHumanPlayer(Match, Team, Position)
     local FormationPositions = GameService.GetFormationPositions(
         Match.Field,
         FormationType,
-        Team
+        Team,
+        Match
     )
 
     -- Find the human player's character
@@ -213,6 +244,40 @@ function GameService.PositionHumanPlayer(Match, Team, Position)
     Character:PivotTo(CFrame.lookAt(SpawnPosition, LookPosition))
 
     return true
+end
+
+-- Create or reposition the match football
+function GameService.CreateMatchBall(Match)
+    -- Make sure the match and field exist
+    if not Match or not Match.Field then
+        return false
+    end
+
+    -- Get the line of scrimmage
+    local LinePosition = GameService.GetLineOfScrimmagePosition(Match)
+
+    if not LinePosition then
+        return false
+    end
+
+    -- Position the football slightly above the field
+    local BallPosition = LinePosition + Vector3.new(0, 2, 0)
+
+    -- Create the football if it doesn't exist
+    if not Match.BallPart or not Match.BallPart.Parent then
+        Match.BallPart = BallService.CreateBall(
+            Match.Field,
+            BallPosition
+        )
+    else
+        -- Otherwise, reposition the existing football
+        BallService.PositionBall(
+            Match.BallPart,
+            BallPosition
+        )
+    end
+
+    return Match.BallPart ~= nil
 end
 
 function GameService.SpawnMatchPlayers(Match)
@@ -260,8 +325,16 @@ function GameService.SpawnMatchPlayers(Match)
         DefenseTeam
     )
 
-    -- Confirm both AI teams were created
+        -- Confirm both AI teams were created
     if not OffenseFolder or not DefenseFolder then
+        return false
+    end
+
+    -- Create or reposition the football
+    local BallCreated = GameService.CreateMatchBall(Match)
+
+    if not BallCreated then
+        warn("Could not create football for match:", Match.Id)
         return false
     end
 
@@ -343,7 +416,12 @@ function GameService.SimulatePlay(Match)
     if Match.Down > 4 then
         Match.Down = 1
         Match.YardsToGo = 10
+
+        -- Switch possession
         Match.Possession = if Match.Possession == "Home" then "Away" else "Home"
+
+        -- Reverse the field position for the new offense
+        Match.BallPosition = 100 - Match.BallPosition
 
         return {
             YardsGained = YardsGained,

@@ -9,6 +9,7 @@ local PlayerGui = Player:WaitForChild("PlayerGui")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local MatchFound = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("MatchFound")
 local MatchEnded = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("MatchEnded")
+local PlayRequest = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PlayRequest")
 
 -- Create GUI
 local ScreenGui = Instance.new("ScreenGui")
@@ -26,6 +27,38 @@ TopBarFrame.AnchorPoint = Vector2.new(0, 0)
 TopBarFrame.BackgroundColor3 = Color3.fromRGB(16, 27, 44)
 TopBarFrame.BorderSizePixel = 0
 TopBarFrame.Parent = ScreenGui
+
+-- Create the snap button
+local SnapButton = Instance.new("TextButton")
+SnapButton.Name = "SnapButton"
+SnapButton.Size = UDim2.fromOffset(180, 60)
+SnapButton.Position = UDim2.new(0.5, -90, 1, -100)
+SnapButton.BackgroundColor3 = Color3.fromRGB(35, 125, 65)
+SnapButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+SnapButton.Text = "SNAP"
+SnapButton.TextScaled = true
+SnapButton.Font = Enum.Font.GothamBold
+SnapButton.Visible = false
+SnapButton.Parent = ScreenGui
+
+local SnapCorner = Instance.new("UICorner")
+SnapCorner.CornerRadius = UDim.new(0, 10)
+SnapCorner.Parent = SnapButton
+
+-- Show the snap button when a match starts
+MatchFound.OnClientEvent:Connect(function()
+    SnapButton.Visible = true
+end)
+
+-- Hide the snap button when a match ends
+MatchEnded.OnClientEvent:Connect(function()
+    SnapButton.Visible = false
+end)
+
+-- Request a snap from the server
+SnapButton.Activated:Connect(function()
+    PlayRequest:FireServer()
+end)
 
 -- Hide the hub bar when a match starts
 MatchFound.OnClientEvent:Connect(function()
