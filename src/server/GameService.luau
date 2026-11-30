@@ -119,6 +119,40 @@ function GameService.GetLineOfScrimmagePosition(Match)
     return FieldPosition + Vector3.new(0, 0, ZOffset)
 end
 
+-- Update the line of scrimmage and first-down markers
+function GameService.UpdateFieldMarkers(Match)
+    -- Make sure the match and field exist
+    if not Match or not Match.Field then
+        return false
+    end
+
+    -- Get the current line of scrimmage
+    local LinePosition = GameService.GetLineOfScrimmagePosition(Match)
+
+    if not LinePosition then
+        return false
+    end
+
+    -- Determine which direction the offense is attacking
+    local Direction = if Match.Possession == "Home" then -1 else 1
+
+    -- Calculate where the first-down line should be
+    local FirstDownPosition = LinePosition + Vector3.new(
+        0,
+        0,
+        (Match.YardsToGo or 10) * 4 * Direction
+    )
+
+    -- Update both field markers
+    FieldService.UpdateFieldMarkers(
+        Match.Field,
+        LinePosition,
+        FirstDownPosition
+    )
+
+    return true
+end
+
 -- Get the formation positions for a team
 function GameService.GetFormationPositions(Field, Team, Side, Match)
     -- Get the line of scrimmage position
@@ -577,6 +611,14 @@ function GameService.SpawnMatchPlayers(Match)
 
     if not RoutesPrepared then
         warn("Could not prepare receiver routes for match:", Match.Id)
+        return false
+    end
+
+    -- Update the line of scrimmage and first-down markers
+    local MarkersUpdated = GameService.UpdateFieldMarkers(Match)
+
+    if not MarkersUpdated then
+        warn("Could not update field markers for match:", Match.Id)
         return false
     end
 

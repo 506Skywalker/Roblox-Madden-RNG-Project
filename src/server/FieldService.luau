@@ -6,6 +6,31 @@ local YARD_SIZE = 4
 local ENDZONE_LENGTH = 10
 local PLAYING_LENGTH = FIELD_LENGTH - (ENDZONE_LENGTH * 2)
 
+function FieldService.UpdateFieldMarkers(Field, LineOfScrimmagePosition, FirstDownPosition)
+    if not Field then
+        return
+    end
+
+    local LineOfScrimmage = Field:FindFirstChild("LineOfScrimmage")
+    local FirstDownLine = Field:FindFirstChild("FirstDownLine")
+
+    if not LineOfScrimmage or not FirstDownLine then
+        return
+    end
+
+    LineOfScrimmage.Position = Vector3.new(
+        LineOfScrimmagePosition.X,
+        0.7,
+        LineOfScrimmagePosition.Z
+    )
+
+    FirstDownLine.Position = Vector3.new(
+        FirstDownPosition.X,
+        0.72,
+        FirstDownPosition.Z
+    )
+end
+
 function FieldService.CreateField(Parent, Position, Name)
     local Field = Instance.new("Model")
     Field.Name = Name or "FootballField"
@@ -20,6 +45,28 @@ function FieldService.CreateField(Parent, Position, Name)
     Grass.Color = Color3.fromRGB(45, 125, 55)
     Grass.Material = Enum.Material.Grass
     Grass.Parent = Field
+
+    -- Line of Scrimmage
+    local LineOfScrimmage = Instance.new("Part")
+    LineOfScrimmage.Name = "LineOfScrimmage"
+    LineOfScrimmage.Size = Vector3.new(FIELD_WIDTH * YARD_SIZE, 0.15, 0.5)
+    LineOfScrimmage.Position = Vector3.new(0, 0.7, 0)
+    LineOfScrimmage.Anchored = true
+    LineOfScrimmage.CanCollide = false
+    LineOfScrimmage.Color = Color3.fromRGB(40, 140, 255)
+    LineOfScrimmage.Material = Enum.Material.Neon
+    LineOfScrimmage.Parent = Field
+
+    -- First Down Line
+    local FirstDownLine = Instance.new("Part")
+    FirstDownLine.Name = "FirstDownLine"
+    FirstDownLine.Size = Vector3.new(FIELD_WIDTH * YARD_SIZE, 0.15, 0.5)
+    FirstDownLine.Position = Vector3.new(0, 0.72, 0)
+    FirstDownLine.Anchored = true
+    FirstDownLine.CanCollide = false
+    FirstDownLine.Color = Color3.fromRGB(255, 220, 40)
+    FirstDownLine.Material = Enum.Material.Neon
+    FirstDownLine.Parent = Field
 
     -- Yard Lines
     for Yard = 0, PLAYING_LENGTH, 5 do

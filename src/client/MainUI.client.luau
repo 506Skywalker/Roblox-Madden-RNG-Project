@@ -146,6 +146,7 @@ end)
 MatchEnded.OnClientEvent:Connect(function()
     SnapButton.Visible = false
     ReceiverLabel.Visible = false
+    ClearRoutePreview()
 end)
 
 -- Request a snap from the server
