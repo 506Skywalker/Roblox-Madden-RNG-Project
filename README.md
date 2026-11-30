@@ -76,6 +76,10 @@ You can play the current build of the game here: https://www.roblox.com/games/10
 - [ ] Better animations
 - [ ] Stat showcasing and menu/rankings
 
+## Demo
+
+Video walkthrough: https://youtu.be/ud3meo5rluM
+
 ## Author
 
 Luke Lafnitzegger, [GitHub](https://github.com/506Skywalker).
