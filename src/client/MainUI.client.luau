@@ -11,7 +11,79 @@ local MatchFound = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Match
 local MatchEnded = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("MatchEnded")
 local PlayRequest = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PlayRequest")
 local PassRequest = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PassRequest")
+local RoutePreview = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("RoutePreview")
 local UserInputService = game:GetService("UserInputService")
+
+local RoutePreviewFolder = Instance.new("Folder")
+RoutePreviewFolder.Name = "RoutePreviewLines"
+RoutePreviewFolder.Parent = workspace
+
+local ReceiverColors = {
+    WR1 = Color3.fromRGB(255, 80, 80),
+    WR2 = Color3.fromRGB(80, 170, 255),
+    WR3 = Color3.fromRGB(80, 255, 130)
+}
+
+-- Remove all existing route preview lines
+local function ClearRoutePreview()
+    RoutePreviewFolder:ClearAllChildren()
+end
+
+-- Draw a line between two world positions
+local function DrawRouteLine(StartPosition, EndPosition, Color)
+    local Distance = (EndPosition - StartPosition).Magnitude
+
+    if Distance < 0.1 then
+        return
+    end
+
+    local Line = Instance.new("Part")
+    Line.Name = "RouteLine"
+    Line.Anchored = true
+    Line.CanCollide = false
+    Line.CanTouch = false
+    Line.CanQuery = false
+    Line.Material = Enum.Material.Neon
+    Line.Color = Color
+    Line.Transparency = 0.2
+
+    Line.Size = Vector3.new(0.2, 0.2, Distance)
+    Line.CFrame = CFrame.lookAt(
+        (StartPosition + EndPosition) / 2,
+        EndPosition
+    )
+
+    Line.Parent = RoutePreviewFolder
+end
+
+-- Receive and display randomized receiver routes
+RoutePreview.OnClientEvent:Connect(function(Data)
+    ClearRoutePreview()
+
+    if not Data or not Data.Active or not Data.Routes then
+        return
+    end
+
+    for ReceiverName, RouteData in pairs(Data.Routes) do
+        local Waypoints = RouteData.Waypoints
+        local StartPosition = RouteData.StartPosition
+        local Color = ReceiverColors[ReceiverName]
+
+        if Waypoints and StartPosition and Color then
+            local PreviousPosition = StartPosition
+
+            for _, Waypoint in ipairs(Waypoints) do
+                DrawRouteLine(
+                    PreviousPosition,
+                    Waypoint,
+                    Color
+                )
+
+                PreviousPosition = Waypoint
+            end
+        end
+    end
+end)
 
 -- Create GUI
 local ScreenGui = Instance.new("ScreenGui")
@@ -47,14 +119,33 @@ local SnapCorner = Instance.new("UICorner")
 SnapCorner.CornerRadius = UDim.new(0, 10)
 SnapCorner.Parent = SnapButton
 
--- Show the snap button when a match starts
+-- Selected receiver
+local SelectedReceiver = "WR1"
+
+local ReceiverLabel = Instance.new("TextLabel")
+ReceiverLabel.Name = "ReceiverLabel"
+ReceiverLabel.Size = UDim2.fromOffset(220, 35)
+ReceiverLabel.Position = UDim2.new(0.5, -110, 1, -140)
+ReceiverLabel.BackgroundTransparency = 1
+ReceiverLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+ReceiverLabel.Text = "TARGET: WR1 (1)"
+ReceiverLabel.TextScaled = true
+ReceiverLabel.Font = Enum.Font.GothamBold
+ReceiverLabel.Visible = false
+ReceiverLabel.Parent = ScreenGui
+
+-- Show match controls when a match starts
 MatchFound.OnClientEvent:Connect(function()
     SnapButton.Visible = true
+    ReceiverLabel.Visible = true
+    SelectedReceiver = "WR1"
+    ReceiverLabel.Text = "TARGET: WR1 (1)"
 end)
 
--- Hide the snap button when a match ends
+-- Hide match controls when a match ends
 MatchEnded.OnClientEvent:Connect(function()
     SnapButton.Visible = false
+    ReceiverLabel.Visible = false
 end)
 
 -- Request a snap from the server
@@ -62,30 +153,34 @@ SnapButton.Activated:Connect(function()
     PlayRequest:FireServer()
 end)
 
--- Request a pass using E
+-- Handle receiver selection and passing
 UserInputService.InputBegan:Connect(function(Input, GameProcessed)
     if GameProcessed then
         return
     end
 
-    if Input.KeyCode == Enum.KeyCode.E then
-        if not SnapButton.Visible then
-            return
-        end
+    if not SnapButton.Visible then
+        return
+    end
 
-        local Character = Player.Character
+    -- Select WR1
+    if Input.KeyCode == Enum.KeyCode.One then
+        SelectedReceiver = "WR1"
+        ReceiverLabel.Text = "TARGET: WR1 (1)"
 
-        if not Character then
-            return
-        end
+    -- Select WR2
+    elseif Input.KeyCode == Enum.KeyCode.Two then
+        SelectedReceiver = "WR2"
+        ReceiverLabel.Text = "TARGET: WR2 (2)"
 
-        local RootPart = Character:FindFirstChild("HumanoidRootPart")
+    -- Select WR3
+    elseif Input.KeyCode == Enum.KeyCode.Three then
+        SelectedReceiver = "WR3"
+        ReceiverLabel.Text = "TARGET: WR3 (3)"
 
-        if not RootPart then
-            return
-        end
-
-        PassRequest:FireServer(RootPart.CFrame.LookVector)
+    -- Throw the football
+    elseif Input.KeyCode == Enum.KeyCode.E then
+        PassRequest:FireServer(SelectedReceiver)
     end
 end)
 

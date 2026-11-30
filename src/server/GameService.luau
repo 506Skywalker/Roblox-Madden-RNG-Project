@@ -12,6 +12,69 @@ local KickoffService = require(ServerFolder:WaitForChild("KickoffService"))
 local FieldGoalService = require(ServerFolder:WaitForChild("FieldGoalService"))
 local BallService = require(ServerFolder:WaitForChild("BallService"))
 
+-- Available receiver routes (distances are measured in yards)
+local ReceiverRoutes = {
+    Go = {
+        Vector3.new(0, 0, 8),
+        Vector3.new(0, 0, 20),
+        Vector3.new(0, 0, 30)
+    },
+
+    Slant = {
+        Vector3.new(3, 0, 5),
+        Vector3.new(9, 0, 12),
+        Vector3.new(14, 0, 20)
+    },
+
+    Out = {
+        Vector3.new(0, 0, 7),
+        Vector3.new(0, 0, 12),
+        Vector3.new(10, 0, 12)
+    },
+
+    In = {
+        Vector3.new(0, 0, 7),
+        Vector3.new(0, 0, 12),
+        Vector3.new(-10, 0, 18)
+    },
+
+    Curl = {
+        Vector3.new(0, 0, 10),
+        Vector3.new(0, 0, 18),
+        Vector3.new(-2, 0, 14)
+    },
+
+    Post = {
+        Vector3.new(0, 0, 8),
+        Vector3.new(0, 0, 15),
+        Vector3.new(-9, 0, 25)
+    },
+
+    Corner = {
+        Vector3.new(0, 0, 8),
+        Vector3.new(0, 0, 15),
+        Vector3.new(10, 0, 24)
+    },
+
+    Drag = {
+        Vector3.new(0, 0, 5),
+        Vector3.new(-8, 0, 7),
+        Vector3.new(-16, 0, 8)
+    },
+
+    Comeback = {
+        Vector3.new(0, 0, 10),
+        Vector3.new(0, 0, 20),
+        Vector3.new(0, 0, 14)
+    },
+
+    ZigZag = {
+        Vector3.new(0, 0, 7),
+        Vector3.new(7, 0, 12),
+        Vector3.new(-5, 0, 20)
+    }
+}
+
 -- Create an AI player using a Roblox avatar rig
 function GameService.CreateAIPlayer(Position, SpawnPosition, Parent, Side)
     -- Create a basic R15 character rig
@@ -159,6 +222,160 @@ function GameService.SpawnAITeam(Match, Team, HumanPosition, Side)
     return TeamFolder
 end
 
+-- Get an offensive receiver by position
+function GameService.GetReceiver(Match, ReceiverName)
+    -- Make sure the match and field exist
+    if not Match or not Match.Field then
+        return nil
+    end
+
+    -- Find the offensive AI folder
+    local FolderName = Match.Possession .. "OffenseAI"
+    local OffenseFolder = Match.Field:FindFirstChild(FolderName)
+
+    if not OffenseFolder then
+        return nil
+    end
+
+    -- Find the selected receiver
+    local Receiver = OffenseFolder:FindFirstChild(ReceiverName)
+
+    if not Receiver then
+        return nil
+    end
+
+    -- Find the receiver's root part
+    local Root = Receiver:FindFirstChild("HumanoidRootPart")
+
+    if not Root then
+        return nil
+    end
+
+    return Receiver, Root
+end
+
+-- Randomly assign routes to the three receivers
+function GameService.PrepareReceiverRoutes(Match)
+    -- Make sure the match and field exist
+    if not Match or not Match.Field then
+        return false
+    end
+
+    -- Find the offensive AI folder
+    local FolderName = Match.Possession .. "OffenseAI"
+    local OffenseFolder = Match.Field:FindFirstChild(FolderName)
+
+    if not OffenseFolder then
+        return false
+    end
+
+    -- Create a shuffled list of route names
+    local RouteNames = {}
+
+    for RouteName in pairs(ReceiverRoutes) do
+        table.insert(RouteNames, RouteName)
+    end
+
+    for i = #RouteNames, 2, -1 do
+        local RandomIndex = math.random(1, i)
+
+        RouteNames[i], RouteNames[RandomIndex] =
+            RouteNames[RandomIndex], RouteNames[i]
+    end
+
+    -- Store the assigned routes
+    Match.ReceiverRoutes = {}
+
+    -- Determine the direction the offense is attacking
+    local Direction = if Match.Possession == "Home" then -1 else 1
+
+    -- Assign a different route to each receiver
+    for i, ReceiverName in ipairs({"WR1", "WR2", "WR3"}) do
+        local Receiver = OffenseFolder:FindFirstChild(ReceiverName)
+
+        if Receiver then
+            local Root = Receiver:FindFirstChild("HumanoidRootPart")
+
+            if Root then
+                local RouteName = RouteNames[i]
+                local RoutePoints = ReceiverRoutes[RouteName]
+                local WorldWaypoints = {}
+
+                -- Convert route distances into world positions
+                for _, Point in ipairs(RoutePoints) do
+                    local Waypoint = Root.Position + Vector3.new(
+                        Point.X * 4,
+                        0,
+                        Point.Z * 4 * Direction
+                    )
+
+                    table.insert(WorldWaypoints, Waypoint)
+                end
+
+                Match.ReceiverRoutes[ReceiverName] = {
+                    Name = RouteName,
+                    StartPosition = Root.Position,
+                    Waypoints = WorldWaypoints
+                }
+            end
+        end
+    end
+
+    -- Increase the route version to invalidate previous routes
+    Match.RouteVersion = (Match.RouteVersion or 0) + 1
+
+    return true
+end
+
+-- Start all assigned receiver routes after the snap
+function GameService.StartReceiverRoutes(Match)
+    -- Make sure routes exist
+    if not Match or not Match.ReceiverRoutes then
+        return false
+    end
+
+    -- Save the current route version
+    local RouteVersion = Match.RouteVersion
+
+    -- Find the offensive AI folder
+    local FolderName = Match.Possession .. "OffenseAI"
+    local OffenseFolder = Match.Field:FindFirstChild(FolderName)
+
+    if not OffenseFolder then
+        return false
+    end
+
+    -- Start each receiver's route
+    for ReceiverName, RouteData in pairs(Match.ReceiverRoutes) do
+        local Receiver = OffenseFolder:FindFirstChild(ReceiverName)
+
+        if Receiver then
+            local Humanoid = Receiver:FindFirstChildOfClass("Humanoid")
+
+            if Humanoid then
+                task.spawn(function()
+                    -- Follow each waypoint in order
+                    for _, Waypoint in ipairs(RouteData.Waypoints) do
+                        -- Stop if a new play has replaced these routes
+                        if Match.RouteVersion ~= RouteVersion then
+                            return
+                        end
+
+                        if not Receiver.Parent or not Humanoid.Parent then
+                            return
+                        end
+
+                        Humanoid:MoveTo(Waypoint)
+                        Humanoid.MoveToFinished:Wait()
+                    end
+                end)
+            end
+        end
+    end
+
+    return true
+end
+
 function GameService.CreateMatchField(MatchId, Position)
     local FieldName = "Match_" .. tostring(MatchId)
 
@@ -280,10 +497,27 @@ function GameService.CreateMatchBall(Match)
     return Match.BallPart ~= nil
 end
 
+
 function GameService.SpawnMatchPlayers(Match)
     -- Make sure the match has a field
     if not Match.Field then
         return false
+    end
+
+    -- Remove all previous AI formations
+    local OldFolders = {
+        "HomeOffenseAI",
+        "HomeDefenseAI",
+        "AwayOffenseAI",
+        "AwayDefenseAI"
+    }
+
+    for _, FolderName in ipairs(OldFolders) do
+        local OldFolder = Match.Field:FindFirstChild(FolderName)
+
+        if OldFolder then
+            OldFolder:Destroy()
+        end
     end
 
     -- Determine which team is offense and defense
@@ -325,7 +559,7 @@ function GameService.SpawnMatchPlayers(Match)
         DefenseTeam
     )
 
-        -- Confirm both AI teams were created
+    -- Confirm both AI teams were created
     if not OffenseFolder or not DefenseFolder then
         return false
     end
@@ -335,6 +569,14 @@ function GameService.SpawnMatchPlayers(Match)
 
     if not BallCreated then
         warn("Could not create football for match:", Match.Id)
+        return false
+    end
+
+    -- Randomize receiver routes before the snap
+    local RoutesPrepared = GameService.PrepareReceiverRoutes(Match)
+
+    if not RoutesPrepared then
+        warn("Could not prepare receiver routes for match:", Match.Id)
         return false
     end
 

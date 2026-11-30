@@ -237,6 +237,17 @@ if not PassRequest then
     PassRequest.Parent = Remotes
 end
 
+-- Create the RoutePreview RemoteEvent
+local RoutePreview = Remotes:FindFirstChild("RoutePreview")
+
+if not RoutePreview then
+    RoutePreview = Instance.new("RemoteEvent")
+    RoutePreview.Name = "RoutePreview"
+    RoutePreview.Parent = Remotes
+end
+
+MatchService.SetRoutePreview(RoutePreview)
+
 -- Handle the InventoryRequest calls from clients
 InventoryRequest.OnServerInvoke = function(player)
     local playerId = player.UserId

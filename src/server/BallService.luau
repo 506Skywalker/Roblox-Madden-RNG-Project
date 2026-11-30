@@ -1,4 +1,3 @@
-
 local BallService = {}
 
 -- Create a physical football
