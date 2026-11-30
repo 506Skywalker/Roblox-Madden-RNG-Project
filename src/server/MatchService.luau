@@ -560,6 +560,79 @@ function MatchService.TacklePlayer(Match, Carrier)
     return true
 end
 
+-- End a play when a pass hits the ground
+local function HandleIncompletePass(Match)
+    -- Make sure the pass is still active
+    if not Match or not Match.PlayActive or not Match.BallInAir then
+        return false
+    end
+
+    -- Stop the football
+    local Ball = Match.BallPart
+
+    if Ball and Ball.Parent then
+        Ball.AssemblyLinearVelocity = Vector3.zero
+        Ball.AssemblyAngularVelocity = Vector3.zero
+    end
+
+    -- Disconnect the pass connection
+    if Match.PassTouchConnection then
+        Match.PassTouchConnection:Disconnect()
+        Match.PassTouchConnection = nil
+    end
+
+    -- End the play
+    Match.BallInAir = false
+    Match.PassInProgress = false
+    Match.PlayActive = false
+    Match.BallCarrier = nil
+    Match.PassThrower = nil
+
+    -- An incomplete pass does not gain any yards
+    local Turnover = false
+
+    Match.Down += 1
+
+    -- Check for a turnover on downs
+    if Match.Down > 4 then
+        Turnover = true
+
+        Match.Possession = if Match.Possession == "Home"
+            then "Away"
+            else "Home"
+
+        Match.BallPosition = 100 - Match.BallPosition
+
+        Match.Down = 1
+        Match.YardsToGo = 10
+    end
+
+    -- Reposition players and the football
+    local PlayersSpawned = GameService.SpawnMatchPlayers(Match)
+
+    if not PlayersSpawned then
+        warn("Could not reposition players after incomplete pass:", Match.Id)
+    end
+
+    -- Send the result to both players
+    local Result = {
+        Result = if Turnover then "TurnoverOnDowns" else "Incomplete",
+        MatchId = Match.Id,
+        YardsGained = 0,
+        BallPosition = Match.BallPosition,
+        Down = Match.Down,
+        YardsToGo = Match.YardsToGo,
+        Possession = Match.Possession
+    }
+
+    if PlayResult then
+        PlayResult:FireClient(Match.HomePlayer, Result)
+        PlayResult:FireClient(Match.AwayPlayer, Result)
+    end
+
+    return true
+end
+
 -- Process a pass request
 function MatchService.ProcessPass(player, Direction)
     -- Find the player's active match
@@ -639,8 +712,17 @@ function MatchService.ProcessPass(player, Direction)
         Match.PassTouchConnection:Disconnect()
     end
 
-    -- Detect when a player catches the football
+    -- Detect when a player catches the football or it hits the ground
     Match.PassTouchConnection = Ball.Touched:Connect(function(HitPart)
+        -- Check whether the football hit the playing surface
+        local Grass = Match.Field:FindFirstChild("Grass")
+
+        if HitPart == Grass then
+            HandleIncompletePass(Match)
+            return
+        end
+
+        -- Otherwise, check for a catch or interception
         MatchService.HandleBallTouch(Match, HitPart)
     end)
 

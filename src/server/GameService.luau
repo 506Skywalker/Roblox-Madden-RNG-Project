@@ -357,8 +357,8 @@ function GameService.StartKickoff(Match, KickingTeam)
     Match.Possession = ReceivingTeam
     Match.BallPosition = math.clamp(
         65 - KickoffResult.NetDistance,
-        1,
-        50
+        15,
+        30
     )
 
     Match.Down = 1

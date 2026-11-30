@@ -6,6 +6,7 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local JoinMatchmaking = Remotes:WaitForChild("JoinMatchmaking")
 local LeaveMatchmaking = Remotes:WaitForChild("LeaveMatchmaking")
 local MatchFound = Remotes:WaitForChild("MatchFound")
+local MatchEnded = Remotes:WaitForChild("MatchEnded")
 
 function MatchmakingUI.Create(PlayerGui)
     local ScreenGui = Instance.new("ScreenGui")
@@ -183,6 +184,20 @@ function MatchmakingUI.Create(PlayerGui)
 
         print("Match found! Match ID:", MatchData.MatchId)
         print("Your team:", MatchData.Team)
+    end)
+
+    -- Reset matchmaking when a match ends
+    MatchEnded.OnClientEvent:Connect(function()
+        Searching = false
+        SearchAnimationRunning = false
+
+        PlayButton.Visible = true
+        CancelButton.Visible = false
+
+        StatusLabel.Text = "READY TO PLAY"
+        StatusLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+
+        ScreenGui.Enabled = false
     end)
 
     CloseButton.MouseButton1Click:Connect(function()
