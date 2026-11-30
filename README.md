@@ -8,7 +8,17 @@ I like football, but I haven't really gotten into Madden. I've been reluctant to
 
 ## How It Works
 
-Players pull football players through RNG mechanics (like rolling), with each player having different rarities depending on ratings and positions. Players use their collected football players to build teams and compete against other players in Madden-styled matches. They earn money by playing these matches to pull for more characters.
+Players collect football players through RNG mechanics, similar to rolling in other Roblox RNG games. Each player has different rarities based on their ratings and position.
+
+Players use their collections to build teams and compete against other players in Madden-style football matches. By playing matches, they earn in-game currency that can be used to roll for more players and improve their teams.
+
+The game currently includes:
+
+- RNG player collection
+- Player inventories and team rosters
+- Matchmaking and coin flips
+- Football gameplay with passing, catching, handoffs, and tackling
+- Match timers and scoring
 
 ![System diagram](docs/System-Diagram.png)
 
@@ -21,9 +31,6 @@ Players pull football players through RNG mechanics (like rolling), with each pl
   - Players
   - RunService
   - PhysicsService
-  - Random Library
-  - Sound Library
-  - Animation Library
 - **External tools:**
   - Roblox Studio
   - Visual Studio Code
@@ -32,25 +39,22 @@ Players pull football players through RNG mechanics (like rolling), with each pl
 
 ## Setup
 
+Clone the repository:
+
 ```bash
 git clone https://github.com/506Skywalker/Roblox-Madden-RNG-project.git
-cd Roblox-Madden-RNG-Project
+cd Roblox-Madden-RNG-project
 ```
 
 Once the Roblox Studio file is added, open it in Roblox Studio
 
 ## Usage
 
-Currently unrunnable; still in development
-
-```bash
-No code available
-```
+You can play the current build of the game here: https://www.roblox.com/games/101278318008705/Football-RNG#!/game-instances
 
 ## Roadmap
 
-- [ ] Add more teams
-- [ ] Add different years of teams
+- [ ] Add more players
 - [ ] Play against AI mode
 - [ ] More accurate simulations
 - [ ] Better animations and visuals
