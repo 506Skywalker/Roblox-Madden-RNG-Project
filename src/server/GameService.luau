@@ -349,6 +349,18 @@ function GameService.SimulateFieldGoal(Distance)
     return FieldGoalService.SimulateFieldGoal(Distance)
 end
 
+-- Simulate an extra-point attempt
+function GameService.SimulateExtraPoint()
+    local SuccessChance = 90
+    local Roll = math.random(1, 100)
+
+    return {
+        Success = Roll <= SuccessChance,
+        Chance = SuccessChance,
+        Roll = Roll
+    }
+end
+
 function GameService.StartKickoff(Match, KickingTeam)
     local KickoffResult = GameService.SimulateKickoff()
 

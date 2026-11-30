@@ -4,6 +4,7 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local ForfeitRequest = Remotes:WaitForChild("ForfeitRequest")
 local MatchEnded = Remotes:WaitForChild("MatchEnded")
+local PlayResult = Remotes:WaitForChild("PlayResult")
 
 local MatchHUD = {}
 
@@ -60,6 +61,13 @@ function MatchHUD.Create(PlayerGui)
     ScoreLabel.TextSize = 28
     ScoreLabel.Font = Enum.Font.GothamBold
     ScoreLabel.Parent = MainFrame
+
+    -- Update the score when a play ends
+    PlayResult.OnClientEvent:Connect(function(Result)
+        if Result.Score then
+            ScoreLabel.Text = Result.Score.Home .. " - " .. Result.Score.Away
+        end
+    end)
 
     -- Create Away team label
     local AwayLabel = Instance.new("TextLabel")

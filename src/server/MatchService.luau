@@ -446,6 +446,7 @@ function MatchService.HandleBallTouch(Match, HitPart)
     end
 end
 
+
 -- End a play when the ball carrier is tackled
 function MatchService.TacklePlayer(Match, Carrier)
     -- Make sure the play is active
@@ -499,29 +500,52 @@ function MatchService.TacklePlayer(Match, Carrier)
 
     Match.BallPosition = NewBallPosition
 
-    -- Update down and distance
-    if Match.InterceptionReturn then
+    -- Check for a touchdown
+    local Touchdown = NewBallPosition >= 100
+    local ScoringTeam = Match.Possession
+    local KickoffResult
+    local ExtraPointResult
+    local Turnover = false
+
+    if Touchdown then
+        -- Award six points
+        Match.Score[ScoringTeam] += 6
+
+        -- Attempt the extra point
+        ExtraPointResult = GameService.SimulateExtraPoint()
+
+        if ExtraPointResult.Success then
+            Match.Score[ScoringTeam] += 1
+        end
+
+        -- Reset interception return
+        Match.InterceptionReturn = false
+
+        -- Start a kickoff with the scoring team kicking
+        KickoffResult = GameService.StartKickoff(Match, ScoringTeam)
+
+    elseif Match.InterceptionReturn then
         Match.Down = 1
         Match.YardsToGo = 10
         Match.InterceptionReturn = false
-    elseif NewBallPosition >= 100 then
-        Match.Down = 1
-        Match.YardsToGo = 10
+
     elseif YardsGained >= Match.YardsToGo then
         Match.Down = 1
         Match.YardsToGo = 10
+
     else
         Match.Down += 1
         Match.YardsToGo -= YardsGained
     end
 
     -- Check for a turnover on downs
-    local Turnover = false
-
-    if Match.Down > 4 then
+    if not Touchdown and Match.Down > 4 then
         Turnover = true
+
         Match.Possession = if Match.Possession == "Home" then "Away" else "Home"
+
         Match.BallPosition = 100 - Match.BallPosition
+
         Match.Down = 1
         Match.YardsToGo = 10
     end
@@ -543,13 +567,19 @@ function MatchService.TacklePlayer(Match, Carrier)
 
     -- Send the play result
     local Result = {
-        Result = if Turnover then "TurnoverOnDowns" else "Tackle",
+        Result = if Touchdown then "Touchdown"
+            elseif Turnover then "TurnoverOnDowns"
+            else "Tackle",
+
         MatchId = Match.Id,
         YardsGained = YardsGained,
         BallPosition = Match.BallPosition,
         Down = Match.Down,
         YardsToGo = Match.YardsToGo,
-        Possession = Match.Possession
+        Possession = Match.Possession,
+        Score = Match.Score,
+        KickoffResult = KickoffResult,
+        ExtraPointResult = ExtraPointResult
     }
 
     if PlayResult then
