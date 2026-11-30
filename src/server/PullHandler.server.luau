@@ -226,8 +226,6 @@ if not PlayResult then
     PlayResult.Parent = Remotes
 end
 
-MatchService.SetPlayResult(PlayResult)
-
 -- Create the PassRequest RemoteEvent
 local PassRequest = Remotes:FindFirstChild("PassRequest")
 
@@ -246,6 +244,28 @@ if not RoutePreview then
     RoutePreview.Parent = Remotes
 end
 
+-- Create the HandoffRequest RemoteEvent
+local HandoffRequest = Remotes:FindFirstChild("HandoffRequest")
+
+if not HandoffRequest then
+    HandoffRequest = Instance.new("RemoteEvent")
+    HandoffRequest.Name = "HandoffRequest"
+    HandoffRequest.Parent = Remotes
+end
+
+-- Create the MatchClock RemoteEvent
+local MatchClock = Remotes:FindFirstChild("MatchClock")
+
+if not MatchClock then
+    MatchClock = Instance.new("RemoteEvent")
+    MatchClock.Name = "MatchClock"
+    MatchClock.Parent = Remotes
+end
+
+-- Connect match remotes
+MatchService.SetPlayResult(PlayResult)
+MatchService.SetMatchEnded(MatchEnded)
+MatchService.SetMatchClock(MatchClock)
 MatchService.SetRoutePreview(RoutePreview)
 
 -- Handle the InventoryRequest calls from clients
@@ -474,6 +494,24 @@ PassRequest.OnServerEvent:Connect(function(player, Direction)
     end
 
     -- Send the passing result to both players
+    PlayResult:FireClient(Match.HomePlayer, Result)
+    PlayResult:FireClient(Match.AwayPlayer, Result)
+end)
+
+-- Handle a player requesting a handoff
+HandoffRequest.OnServerEvent:Connect(function(player)
+    local Result = MatchService.ProcessHandoff(player)
+
+    if not Result then
+        return
+    end
+
+    local Match = MatchService.GetMatch(player)
+
+    if not Match then
+        return
+    end
+
     PlayResult:FireClient(Match.HomePlayer, Result)
     PlayResult:FireClient(Match.AwayPlayer, Result)
 end)

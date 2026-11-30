@@ -5,6 +5,7 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local ForfeitRequest = Remotes:WaitForChild("ForfeitRequest")
 local MatchEnded = Remotes:WaitForChild("MatchEnded")
 local PlayResult = Remotes:WaitForChild("PlayResult")
+local MatchClock = Remotes:WaitForChild("MatchClock")
 
 local MatchHUD = {}
 
@@ -87,11 +88,23 @@ function MatchHUD.Create(PlayerGui)
     GameInfoLabel.Size = UDim2.fromOffset(250, 25)
     GameInfoLabel.Position = UDim2.new(0.5, -125, 0, 48)
     GameInfoLabel.BackgroundTransparency = 1
-    GameInfoLabel.Text = "Q1  |  5:00"
+    GameInfoLabel.Text = "Q1  |  10:00"
     GameInfoLabel.TextColor3 = Color3.fromRGB(190, 205, 220)
     GameInfoLabel.TextSize = 17
     GameInfoLabel.Font = Enum.Font.Gotham
     GameInfoLabel.Parent = MainFrame
+
+    -- Update the game clock
+    MatchClock.OnClientEvent:Connect(function(TimeRemaining)
+        local Minutes = math.floor(TimeRemaining / 60)
+        local Seconds = TimeRemaining % 60
+
+        GameInfoLabel.Text = string.format(
+            "Q1  |  %d:%02d",
+            Minutes,
+            Seconds
+        )
+    end)
 
     -- Create dropdown menu button
     local MenuButton = Instance.new("TextButton")

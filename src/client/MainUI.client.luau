@@ -13,6 +13,7 @@ local PlayRequest = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Play
 local PassRequest = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PassRequest")
 local RoutePreview = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("RoutePreview")
 local UserInputService = game:GetService("UserInputService")
+local HandoffRequest = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("HandoffRequest")
 
 local RoutePreviewFolder = Instance.new("Folder")
 RoutePreviewFolder.Name = "RoutePreviewLines"
@@ -189,7 +190,7 @@ SnapButton.Activated:Connect(function()
     PlayRequest:FireServer()
 end)
 
--- Handle receiver selection and passing
+-- Handle receiver selection, passing, and handoffs
 UserInputService.InputBegan:Connect(function(Input, GameProcessed)
     if GameProcessed then
         return
@@ -213,6 +214,11 @@ UserInputService.InputBegan:Connect(function(Input, GameProcessed)
     elseif Input.KeyCode == Enum.KeyCode.Three then
         SelectedReceiver = "WR3"
         ReceiverLabel.Text = "TARGET: WR3 (3)"
+
+    -- Hand the football to the RB
+    elseif Input.KeyCode == Enum.KeyCode.Four then
+        HandoffRequest:FireServer()
+        ReceiverLabel.Text = "HANDOFF: RB (4)"
 
     -- Throw the football
     elseif Input.KeyCode == Enum.KeyCode.E then

@@ -410,6 +410,45 @@ function GameService.StartReceiverRoutes(Match)
     return true
 end
 
+-- Start the defensive AI after the snap
+function GameService.StartDefensiveAI(Match)
+    -- Make sure the play is active
+    if not Match or not Match.Field then
+        return false
+    end
+
+    local DefenseTeam = if Match.Possession == "Home" then "Away" else "Home"
+    local FolderName = DefenseTeam .. "DefenseAI"
+    local DefenseFolder = Match.Field:FindFirstChild(FolderName)
+
+    if not DefenseFolder then
+        return false
+    end
+
+    -- Save the current play so the AI stops when it ends
+    task.spawn(function()
+        while Match.PlayActive and Match.Field and Match.Field.Parent do
+            local Carrier = Match.BallCarrier
+            local TargetRoot = Carrier and Carrier:FindFirstChild("HumanoidRootPart")
+
+            if TargetRoot then
+                -- Make every defensive AI player pursue the ball carrier
+                for _, Defender in ipairs(DefenseFolder:GetChildren()) do
+                    local Humanoid = Defender:FindFirstChildOfClass("Humanoid")
+
+                    if Humanoid then
+                        Humanoid:MoveTo(TargetRoot.Position)
+                    end
+                end
+            end
+
+            task.wait(0.4)
+        end
+    end)
+
+    return true
+end
+
 function GameService.CreateMatchField(MatchId, Position)
     local FieldName = "Match_" .. tostring(MatchId)
 
