@@ -226,6 +226,17 @@ if not PlayResult then
     PlayResult.Parent = Remotes
 end
 
+MatchService.SetPlayResult(PlayResult)
+
+-- Create the PassRequest RemoteEvent
+local PassRequest = Remotes:FindFirstChild("PassRequest")
+
+if not PassRequest then
+    PassRequest = Instance.new("RemoteEvent")
+    PassRequest.Name = "PassRequest"
+    PassRequest.Parent = Remotes
+end
+
 -- Handle the InventoryRequest calls from clients
 InventoryRequest.OnServerInvoke = function(player)
     local playerId = player.UserId
@@ -431,6 +442,27 @@ PlayRequest.OnServerEvent:Connect(function(player)
     end
 
     -- Send the result to both players
+    PlayResult:FireClient(Match.HomePlayer, Result)
+    PlayResult:FireClient(Match.AwayPlayer, Result)
+end)
+
+-- Handle a player requesting a pass
+PassRequest.OnServerEvent:Connect(function(player, Direction)
+    -- Process the pass on the server
+    local Result = MatchService.ProcessPass(player, Direction)
+
+    if not Result then
+        return
+    end
+
+    -- Find the player's active match
+    local Match = MatchService.GetMatch(player)
+
+    if not Match then
+        return
+    end
+
+    -- Send the passing result to both players
     PlayResult:FireClient(Match.HomePlayer, Result)
     PlayResult:FireClient(Match.AwayPlayer, Result)
 end)

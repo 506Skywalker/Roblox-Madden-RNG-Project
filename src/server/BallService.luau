@@ -25,8 +25,20 @@ function BallService.PositionBall(Ball, Position)
         return false
     end
 
+    -- Remove an existing attachment
+    local OldWeld = Ball:FindFirstChild("BallWeld")
+
+    if OldWeld then
+        OldWeld:Destroy()
+    end
+
+    -- Reset the football's physics
     Ball.AssemblyLinearVelocity = Vector3.zero
     Ball.AssemblyAngularVelocity = Vector3.zero
+    Ball.Massless = false
+    Ball.CanCollide = true
+
+    -- Move the football
     Ball.Position = Position
 
     return true

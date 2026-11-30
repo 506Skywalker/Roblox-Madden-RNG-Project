@@ -10,6 +10,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local MatchFound = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("MatchFound")
 local MatchEnded = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("MatchEnded")
 local PlayRequest = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PlayRequest")
+local PassRequest = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PassRequest")
+local UserInputService = game:GetService("UserInputService")
 
 -- Create GUI
 local ScreenGui = Instance.new("ScreenGui")
@@ -58,6 +60,33 @@ end)
 -- Request a snap from the server
 SnapButton.Activated:Connect(function()
     PlayRequest:FireServer()
+end)
+
+-- Request a pass using E
+UserInputService.InputBegan:Connect(function(Input, GameProcessed)
+    if GameProcessed then
+        return
+    end
+
+    if Input.KeyCode == Enum.KeyCode.E then
+        if not SnapButton.Visible then
+            return
+        end
+
+        local Character = Player.Character
+
+        if not Character then
+            return
+        end
+
+        local RootPart = Character:FindFirstChild("HumanoidRootPart")
+
+        if not RootPart then
+            return
+        end
+
+        PassRequest:FireServer(RootPart.CFrame.LookVector)
+    end
 end)
 
 -- Hide the hub bar when a match starts

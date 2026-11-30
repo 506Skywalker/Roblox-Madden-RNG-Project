@@ -1,5 +1,11 @@
 local MatchService = {}
 
+local PlayResult
+
+function MatchService.SetPlayResult(Remote)
+    PlayResult = Remote
+end
+
 local WaitingPlayers = {}
 local ActiveMatches = {}
 
@@ -249,6 +255,399 @@ function MatchService.ProcessPlay(player)
         Possession = Match.Possession,
         Down = Match.Down,
         YardsToGo = Match.YardsToGo
+    }
+end
+
+-- Handle a player or AI catching the football
+function MatchService.HandleBallTouch(Match, HitPart)
+    -- Make sure the football is currently in the air
+    if not Match.BallInAir then
+        return
+    end
+
+    -- Find the character that touched the football
+    local Character = HitPart
+
+    while Character and Character ~= Match.Field do
+        if Character:IsA("Model") and Character:FindFirstChildOfClass("Humanoid") then
+            break
+        end
+
+        Character = Character.Parent
+    end
+
+    if not Character or Character == Match.Field then
+        return
+    end
+
+    -- Determine which team the character belongs to
+    local CharacterTeam
+
+    if Character == Match.HomePlayer.Character then
+        CharacterTeam = "Home"
+    elseif Character == Match.AwayPlayer.Character then
+        CharacterTeam = "Away"
+    else
+        local TeamFolder = Character
+
+        while TeamFolder.Parent and TeamFolder.Parent ~= Match.Field do
+            TeamFolder = TeamFolder.Parent
+        end
+
+        if TeamFolder.Parent == Match.Field then
+            if string.sub(TeamFolder.Name, 1, 4) == "Home" then
+                CharacterTeam = "Home"
+            elseif string.sub(TeamFolder.Name, 1, 4) == "Away" then
+                CharacterTeam = "Away"
+            end
+        end
+    end
+
+    if not CharacterTeam then
+        return
+    end
+
+    -- Prevent the quarterback from catching their own pass
+    if Character == Match.PassThrower.Character then
+        return
+    end
+
+    -- Find the football
+    local Ball = Match.BallPart
+
+    if not Ball or not Ball.Parent then
+        return
+    end
+
+    -- Stop additional catch attempts
+    Match.BallInAir = false
+
+    -- Attach the football to the receiver
+    local Attached = BallService.AttachBall(Ball, Character)
+
+    if not Attached then
+        Match.BallInAir = true
+        return
+    end
+
+    -- Determine whether this was a catch or interception
+    local ResultType = if CharacterTeam == Match.Possession
+        then "Catch"
+        else "Interception"
+
+    -- Change possession if the defense intercepted the pass
+    if ResultType == "Interception" then
+        -- Calculate where the interception happened
+        local FieldPosition = Match.Field:GetPivot().Position
+        local Direction = if Match.Possession == "Home" then -1 else 1
+
+        local InterceptionPosition = 50 + (
+            (Ball.Position.Z - FieldPosition.Z) * Direction / 4
+        )
+
+        InterceptionPosition = math.clamp(InterceptionPosition, 0, 100)
+
+        -- Switch to the new team's perspective
+        Match.Possession = CharacterTeam
+        Match.BallPosition = 100 - InterceptionPosition
+
+        -- Give the new team a fresh set of downs
+        Match.Down = 1
+        Match.YardsToGo = 10
+
+        Match.InterceptionReturn = true
+    end
+
+    -- Remember who is carrying the football
+    Match.BallCarrier = Character
+    Match.PassInProgress = false
+
+    -- Prepare tackle detection
+    Match.TackleConnections = {}
+
+    -- Check for opposing players touching the carrier
+    for _, Part in ipairs(Character:GetDescendants()) do
+        if Part:IsA("BasePart") then
+            local Connection = Part.Touched:Connect(function(HitPart)
+                if not Match.PlayActive or Match.TackleActive then
+                    return
+                end
+
+                -- Find the character that touched the carrier
+                local OtherCharacter = HitPart
+
+                while OtherCharacter and OtherCharacter ~= Match.Field do
+                    if OtherCharacter:IsA("Model")
+                        and OtherCharacter:FindFirstChildOfClass("Humanoid") then
+                        break
+                    end
+
+                    OtherCharacter = OtherCharacter.Parent
+                end
+
+                if not OtherCharacter or OtherCharacter == Match.Field then
+                    return
+                end
+
+                -- Ignore the carrier touching themselves
+                if OtherCharacter == Character then
+                    return
+                end
+
+                -- Determine whether the other character belongs to the opposing team
+                local OtherTeam
+
+                if OtherCharacter == Match.HomePlayer.Character then
+                    OtherTeam = "Home"
+                elseif OtherCharacter == Match.AwayPlayer.Character then
+                    OtherTeam = "Away"
+                else
+                    local TeamFolder = OtherCharacter
+
+                    while TeamFolder.Parent and TeamFolder.Parent ~= Match.Field do
+                        TeamFolder = TeamFolder.Parent
+                    end
+
+                    if TeamFolder.Parent == Match.Field then
+                        if string.sub(TeamFolder.Name, 1, 4) == "Home" then
+                            OtherTeam = "Home"
+                        elseif string.sub(TeamFolder.Name, 1, 4) == "Away" then
+                            OtherTeam = "Away"
+                        end
+                    end
+                end
+
+                if OtherTeam and OtherTeam ~= Match.Possession then
+                    MatchService.TacklePlayer(Match, Character)
+                end
+            end)
+
+            table.insert(Match.TackleConnections, Connection)
+        end
+    end
+
+    -- Disconnect the touch listener
+    if Match.PassTouchConnection then
+        Match.PassTouchConnection:Disconnect()
+        Match.PassTouchConnection = nil
+    end
+
+    -- Send the result to both players
+    local Result = {
+        Result = ResultType,
+        MatchId = Match.Id,
+        Possession = Match.Possession,
+        Receiver = Character.Name
+    }
+
+    if PlayResult then
+        PlayResult:FireClient(Match.HomePlayer, Result)
+        PlayResult:FireClient(Match.AwayPlayer, Result)
+    end
+end
+
+-- End a play when the ball carrier is tackled
+function MatchService.TacklePlayer(Match, Carrier)
+    -- Make sure the play is active
+    if not Match or not Match.PlayActive then
+        return false
+    end
+
+    if Match.TackleActive then
+        return false
+    end
+
+    -- Make sure the carrier exists
+    if not Carrier or not Carrier.Parent then
+        return false
+    end
+
+    local RootPart = Carrier:FindFirstChild("HumanoidRootPart")
+
+    if not RootPart then
+        return false
+    end
+
+    Match.TackleActive = true
+
+    -- Disconnect all tackle connections
+    if Match.TackleConnections then
+        for _, Connection in ipairs(Match.TackleConnections) do
+            Connection:Disconnect()
+        end
+
+        Match.TackleConnections = nil
+    end
+
+    -- Disconnect the pass connection
+    if Match.PassTouchConnection then
+        Match.PassTouchConnection:Disconnect()
+        Match.PassTouchConnection = nil
+    end
+
+    -- Calculate the new ball position
+    local FieldPosition = Match.Field:GetPivot().Position
+    local Direction = if Match.Possession == "Home" then -1 else 1
+
+    local NewBallPosition = 50 + (
+        (RootPart.Position.Z - FieldPosition.Z) * Direction / 4
+    )
+
+    NewBallPosition = math.clamp(NewBallPosition, 0, 100)
+
+    local YardsGained = math.floor(NewBallPosition - Match.BallPosition)
+
+    Match.BallPosition = NewBallPosition
+
+    -- Update down and distance
+    if Match.InterceptionReturn then
+        Match.Down = 1
+        Match.YardsToGo = 10
+        Match.InterceptionReturn = false
+    elseif NewBallPosition >= 100 then
+        Match.Down = 1
+        Match.YardsToGo = 10
+    elseif YardsGained >= Match.YardsToGo then
+        Match.Down = 1
+        Match.YardsToGo = 10
+    else
+        Match.Down += 1
+        Match.YardsToGo -= YardsGained
+    end
+
+    -- Check for a turnover on downs
+    local Turnover = false
+
+    if Match.Down > 4 then
+        Turnover = true
+        Match.Possession = if Match.Possession == "Home" then "Away" else "Home"
+        Match.BallPosition = 100 - Match.BallPosition
+        Match.Down = 1
+        Match.YardsToGo = 10
+    end
+
+    -- End the play
+    Match.PlayActive = false
+    Match.BallInAir = false
+    Match.PassInProgress = false
+    Match.BallCarrier = nil
+    Match.PassThrower = nil
+    Match.TackleActive = false
+
+    -- Reposition players and the football for the next snap
+    local PlayersSpawned = GameService.SpawnMatchPlayers(Match)
+
+    if not PlayersSpawned then
+        warn("Could not reposition players after tackle:", Match.Id)
+    end
+
+    -- Send the play result
+    local Result = {
+        Result = if Turnover then "TurnoverOnDowns" else "Tackle",
+        MatchId = Match.Id,
+        YardsGained = YardsGained,
+        BallPosition = Match.BallPosition,
+        Down = Match.Down,
+        YardsToGo = Match.YardsToGo,
+        Possession = Match.Possession
+    }
+
+    if PlayResult then
+        PlayResult:FireClient(Match.HomePlayer, Result)
+        PlayResult:FireClient(Match.AwayPlayer, Result)
+    end
+
+    return true
+end
+
+-- Process a pass request
+function MatchService.ProcessPass(player, Direction)
+    -- Find the player's active match
+    local Match = MatchService.GetMatch(player)
+
+    -- Make sure the match is active
+    if not Match or Match.Status ~= "InGame" then
+        return nil
+    end
+
+    -- Only allow the team with possession to pass
+    local PlayerTeam = if player == Match.HomePlayer then "Home" else "Away"
+
+    if PlayerTeam ~= Match.Possession then
+        return nil
+    end
+
+    -- Make sure a play is currently active
+    if not Match.PlayActive then
+        return nil
+    end
+
+    -- Validate the requested direction
+    if typeof(Direction) ~= "Vector3" then
+        return nil
+    end
+
+    if Direction.Magnitude < 0.1 then
+        return nil
+    end
+
+    -- Find the football
+    local Ball = Match.BallPart
+
+    if not Ball or not Ball.Parent then
+        return nil
+    end
+
+    -- Make sure this player currently has the football
+    local Character = player.Character
+
+    if not Character then
+        return nil
+    end
+
+    local RootPart = Character:FindFirstChild("HumanoidRootPart")
+
+    if not RootPart then
+        return nil
+    end
+
+    local BallWeld = Ball:FindFirstChild("BallWeld")
+
+    if not BallWeld or BallWeld.Part0 ~= RootPart then
+        return nil
+    end
+
+    -- Limit the pass direction to a unit vector
+    Direction = Direction.Unit
+
+    -- Release the football
+    local Velocity = (Direction * 85) + Vector3.new(0, 25, 0)
+
+    local Released = BallService.ReleaseBall(Ball, Velocity)
+
+    if not Released then
+        return nil
+    end
+
+    -- Mark the pass as in progress
+    Match.BallInAir = true
+    Match.PassInProgress = true
+    Match.PassThrower = player
+
+    -- Remove any previous touch connection
+    if Match.PassTouchConnection then
+        Match.PassTouchConnection:Disconnect()
+    end
+
+    -- Detect when a player catches the football
+    Match.PassTouchConnection = Ball.Touched:Connect(function(HitPart)
+        MatchService.HandleBallTouch(Match, HitPart)
+    end)
+
+    return {
+        Result = "Pass",
+        MatchId = Match.Id,
+        Possession = Match.Possession
     }
 end
 
