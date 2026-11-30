@@ -114,6 +114,136 @@
     local GameService = require(ServerFolder:WaitForChild("GameService"))
     local BallService = require(ServerFolder:WaitForChild("BallService"))
 
+    -- Set up the pre-snap line of scrimmage barrier
+    local function SetupPreSnapBarrier(Match)
+        -- Remove any previous barrier and connection
+        if Match.PreSnapConnection then
+            Match.PreSnapConnection:Disconnect()
+            Match.PreSnapConnection = nil
+        end
+
+        if Match.PreSnapBarrier then
+            Match.PreSnapBarrier:Destroy()
+            Match.PreSnapBarrier = nil
+        end
+
+        -- Get the line of scrimmage
+        local LinePosition = GameService.GetLineOfScrimmagePosition(Match)
+
+        if not LinePosition then
+            return
+        end
+
+        -- Use the existing field marking; do not create another line
+        Match.PreSnapPenaltyActive = false
+
+        -- Record which side of the line each human player starts on
+        local StartingSides = {}
+
+        for _, Player in ipairs({Match.HomePlayer, Match.AwayPlayer}) do
+            local Character = Player.Character
+            local Root = Character and Character:FindFirstChild("HumanoidRootPart")
+
+            if Root then
+                StartingSides[Player] = math.sign(
+                    Root.Position.Z - LinePosition.Z
+                )
+            end
+        end
+
+        -- Watch for either player crossing before the snap
+        Match.PreSnapConnection = game:GetService("RunService").Heartbeat:Connect(function()
+            if Match.PlayActive or Match.Status ~= "InGame"
+                or Match.PreSnapPenaltyActive then
+                return
+            end
+
+            for Player, StartingSide in pairs(StartingSides) do
+                local Character = Player.Character
+                local Root = Character and Character:FindFirstChild("HumanoidRootPart")
+
+                if Root and StartingSide ~= 0 then
+                    local CurrentDistance = Root.Position.Z - LinePosition.Z
+
+                    -- Check whether the player crossed the line
+                    if CurrentDistance * StartingSide <= -1 then
+                        Match.PreSnapPenaltyActive = true
+
+                        -- Determine the penalty
+                        local PlayerTeam = if Player == Match.HomePlayer
+                            then "Home"
+                            else "Away"
+
+                        local Penalty = if PlayerTeam == Match.Possession
+                            then "FalseStart"
+                            else "Offsides"
+
+                        -- Adjust the ball position
+                        if Penalty == "FalseStart" then
+                            Match.BallPosition = math.clamp(
+                                Match.BallPosition - 5,
+                                0,
+                                100
+                            )
+
+                            Match.YardsToGo += 5
+                        else
+                            Match.BallPosition = math.clamp(
+                                Match.BallPosition + 5,
+                                0,
+                                100
+                            )
+
+                            Match.YardsToGo -= 5
+
+                            -- A defensive penalty can award a first down
+                            if Match.YardsToGo <= 0 then
+                                Match.Down = 1
+                                Match.YardsToGo = 10
+                            end
+                        end
+
+                        -- Remove the barrier and stop monitoring
+                        Match.PreSnapConnection:Disconnect()
+                        Match.PreSnapConnection = nil
+
+                        if Match.PreSnapBarrier then
+                            Match.PreSnapBarrier:Destroy()
+                            Match.PreSnapBarrier = nil
+                        end
+
+                        -- Reposition everyone for the replayed down
+                        local Spawned = GameService.SpawnMatchPlayers(Match)
+
+                        if Spawned then
+                            SendRoutePreview(Match, true)
+                            SetupPreSnapBarrier(Match)
+                        end
+
+                        -- Tell both players about the penalty
+                        local Result = {
+                            Result = "Penalty",
+                            Penalty = Penalty,
+                            PenaltyTeam = PlayerTeam,
+                            Yards = 5,
+                            BallPosition = Match.BallPosition,
+                            Down = Match.Down,
+                            YardsToGo = Match.YardsToGo,
+                            Possession = Match.Possession
+                        }
+
+                        if PlayResult then
+                            PlayResult:FireClient(Match.HomePlayer, Result)
+                            PlayResult:FireClient(Match.AwayPlayer, Result)
+                        end
+
+                        return
+                    end
+                end
+            end
+        end)
+    end
+
     function MatchService.GetCompleteRoster(player)
         local Roster = RosterService.GetRoster(player.UserId)
 
@@ -305,34 +435,82 @@
             return
         end
 
-        local FieldPosition = Match.Field:GetPivot().Position
+        local Grass = Match.Field:WaitForChild("Grass")
 
-        local BorderHeight = 20
+        local BorderHeight = 100
+        local BorderThickness = 12
 
+        -- Get the actual field dimensions
+        local FieldCenter = Grass.Position
+        local FieldWidth = Grass.Size.X
+        local FieldLength = Grass.Size.Z
+
+        -- Calculate the barrier positions outside the grass
+        local HalfWidth = FieldWidth / 2
+        local HalfLength = FieldLength / 2
+
+        local BorderCenterY = Grass.Position.Y
+            + Grass.Size.Y / 2
+            + BorderHeight / 2
+
+        -- Walls overlap at the corners to prevent gaps
         local Borders = {
             {
                 Name = "LeftBorder",
-                Size = Vector3.new(2, BorderHeight, 564),
-                Position = FieldPosition + Vector3.new(-108.66, 10.5, 0)
+                Size = Vector3.new(
+                    BorderThickness,
+                    BorderHeight,
+                    FieldLength + BorderThickness * 2
+                ),
+                Position = Vector3.new(
+                    FieldCenter.X - HalfWidth - BorderThickness / 2,
+                    BorderCenterY,
+                    FieldCenter.Z
+                )
             },
             {
                 Name = "RightBorder",
-                Size = Vector3.new(2, BorderHeight, 564),
-                Position = FieldPosition + Vector3.new(108.66, 10.5, 0)
+                Size = Vector3.new(
+                    BorderThickness,
+                    BorderHeight,
+                    FieldLength + BorderThickness * 2
+                ),
+                Position = Vector3.new(
+                    FieldCenter.X + HalfWidth + BorderThickness / 2,
+                    BorderCenterY,
+                    FieldCenter.Z
+                )
             },
             {
                 Name = "FrontBorder",
-                Size = Vector3.new(216, BorderHeight, 2),
-                Position = FieldPosition + Vector3.new(0, 10.5, -281)
+                Size = Vector3.new(
+                    FieldWidth + BorderThickness * 2,
+                    BorderHeight,
+                    BorderThickness
+                ),
+                Position = Vector3.new(
+                    FieldCenter.X,
+                    BorderCenterY,
+                    FieldCenter.Z - HalfLength - BorderThickness / 2
+                )
             },
             {
                 Name = "BackBorder",
-                Size = Vector3.new(216, BorderHeight, 2),
-                Position = FieldPosition + Vector3.new(0, 10.5, 281)
+                Size = Vector3.new(
+                    FieldWidth + BorderThickness * 2,
+                    BorderHeight,
+                    BorderThickness
+                ),
+                Position = Vector3.new(
+                    FieldCenter.X,
+                    BorderCenterY,
+                    FieldCenter.Z + HalfLength + BorderThickness / 2
+                )
             }
         }
 
         Match.OutOfBoundsConnections = {}
+        Match.OutOfBoundsBorders = {}
 
         for _, BorderData in ipairs(Borders) do
             local Border = Instance.new("Part")
@@ -341,10 +519,13 @@
             Border.Position = BorderData.Position
             Border.Transparency = 1
             Border.Anchored = true
-            Border.CanCollide = false
+            Border.CanCollide = true
             Border.CanTouch = true
             Border.CanQuery = false
+            Border.CollisionGroup = "Default"
             Border.Parent = Match.Field
+
+            table.insert(Match.OutOfBoundsBorders, Border)
 
             local Connection = Border.Touched:Connect(function(HitPart)
                 if not Match.PlayActive or Match.TackleActive or not Match.BallCarrier then
@@ -509,6 +690,17 @@
 
         if not Attached then
             return nil
+        end
+
+        -- Remove the pre-snap barrier
+        if Match.PreSnapConnection then
+            Match.PreSnapConnection:Disconnect()
+            Match.PreSnapConnection = nil
+        end
+
+        if Match.PreSnapBarrier then
+            Match.PreSnapBarrier:Destroy()
+            Match.PreSnapBarrier = nil
         end
 
         -- Mark the play as active
@@ -839,6 +1031,7 @@
                 warn("Could not reposition players after tackle:", Match.Id)
             else
                 SendRoutePreview(Match, true)
+                SetupPreSnapBarrier(Match)
             end
         end
 
@@ -936,6 +1129,7 @@
                 warn("Could not reposition players after incomplete pass:", Match.Id)
             else
                 SendRoutePreview(Match, true)
+                SetupPreSnapBarrier(Match)
             end
         end
 
@@ -1262,6 +1456,17 @@
             Match.OutOfBoundsConnections = nil
         end
 
+        -- Remove the pre-snap barrier and stop its connection
+        if Match.PreSnapConnection then
+            Match.PreSnapConnection:Disconnect()
+            Match.PreSnapConnection = nil
+        end
+
+        if Match.PreSnapBarrier then
+            Match.PreSnapBarrier:Destroy()
+            Match.PreSnapBarrier = nil
+        end
+
         GameService.RemoveMatchField(Match.Field)
 
         ActiveMatches[MatchId] = nil
@@ -1350,6 +1555,10 @@
 
         -- Begin the game
         Match.Status = "InGame"
+
+        -- Create solid field boundaries immediately
+        SetupOutOfBoundsDetection(Match)
+
         StartMatchClock(Match)
 
         -- Spawn players in their correct offensive and defensive positions
@@ -1359,7 +1568,10 @@
             warn("Could not spawn players for match:", Match.Id)
         else
             SendRoutePreview(Match, true)
+            SetupPreSnapBarrier(Match)
         end
+
+        
 
         -- Send the kickoff results to both players
         return {

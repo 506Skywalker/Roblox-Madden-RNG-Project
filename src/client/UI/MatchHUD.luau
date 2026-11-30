@@ -95,7 +95,15 @@ function MatchHUD.Create(PlayerGui)
     GameInfoLabel.Parent = MainFrame
 
     -- Update the game clock
-    MatchClock.OnClientEvent:Connect(function(TimeRemaining)
+    MatchClock.OnClientEvent:Connect(function(Data)
+        -- Get the time from the server's table
+        local TimeRemaining = Data.TimeRemaining
+
+        if typeof(TimeRemaining) ~= "number" then
+            warn("Invalid match clock data received")
+            return
+        end
+
         local Minutes = math.floor(TimeRemaining / 60)
         local Seconds = TimeRemaining % 60
 
@@ -105,7 +113,7 @@ function MatchHUD.Create(PlayerGui)
             Seconds
         )
     end)
-
+    
     -- Create dropdown menu button
     local MenuButton = Instance.new("TextButton")
     MenuButton.Name = "MenuButton"
