@@ -1,3 +1,4 @@
+
 local CoinFlipUI = {}
 
 local Players = game:GetService("Players")
@@ -122,6 +123,8 @@ function CoinFlipUI.Create(PlayerGui)
     local IsWinner = false
     local HasCalled = false
     local HasChosen = false
+    local PlayerTeam = nil
+    local OpponentName = nil
 
     -- Send the Heads call to the server
     HeadsButton.MouseButton1Click:Connect(function()
@@ -174,6 +177,9 @@ function CoinFlipUI.Create(PlayerGui)
     -- Show the coin flip UI when a match is found
     MatchFound.OnClientEvent:Connect(function(Data)
         IsHome = Data.Team == "Home"
+        PlayerTeam = Data.Team
+        OpponentName = Data.Opponent
+
         IsWinner = false
         HasCalled = false
         HasChosen = false
@@ -192,7 +198,7 @@ function CoinFlipUI.Create(PlayerGui)
         end
     end)
 
-    -- Display the coin flip result or kickoff choice
+    -- Display the coin flip result or kickoff result
     CoinFlipResult.OnClientEvent:Connect(function(Data)
         if Data.Stage == "Flip" then
             IsWinner = Data.Winner == Player.Name
@@ -208,10 +214,30 @@ function CoinFlipUI.Create(PlayerGui)
             KickButton.Visible = false
             ReceiveButton.Visible = false
 
-            StatusLabel.Text = Data.Winner .. " chose to " ..
-                string.upper(Data.Choice) .. "!"
+            -- Determine which team is kicking and receiving
+            local KickingTeam = Data.KickoffTeam
+            local ReceivingTeam = Data.Possession
 
-            -- Close the coin flip UI and show the match HUD
+            local KickingPlayer = if KickingTeam == PlayerTeam
+                then Player.Name
+                else OpponentName
+
+            local ReceivingPlayer = if ReceivingTeam == PlayerTeam
+                then Player.Name
+                else OpponentName
+
+            -- Get the kickoff distance
+            local KickoffDistance = Data.KickoffResult.NetDistance
+
+            -- Display the kickoff information
+            TitleLabel.Text = "KICKOFF!"
+            StatusLabel.Text = KickingPlayer .. " kicks!\n" ..
+                ReceivingPlayer .. " receives!\n\n" ..
+                "Net kickoff distance: " .. KickoffDistance .. " yards"
+
+            -- Show the match HUD after displaying the result
+            task.wait(4)
+
             ScreenGui.Enabled = false
             MatchHUDGUI.Enabled = true
         end

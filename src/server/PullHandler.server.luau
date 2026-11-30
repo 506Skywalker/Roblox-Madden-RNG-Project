@@ -208,6 +208,24 @@ if not MatchEnded then
     MatchEnded.Parent = Remotes
 end
 
+-- Create the PlayRequest RemoteEvent
+local PlayRequest = Remotes:FindFirstChild("PlayRequest")
+
+if not PlayRequest then
+    PlayRequest = Instance.new("RemoteEvent")
+    PlayRequest.Name = "PlayRequest"
+    PlayRequest.Parent = Remotes
+end
+
+-- Create the PlayResult RemoteEvent
+local PlayResult = Remotes:FindFirstChild("PlayResult")
+
+if not PlayResult then
+    PlayResult = Instance.new("RemoteEvent")
+    PlayResult.Name = "PlayResult"
+    PlayResult.Parent = Remotes
+end
+
 -- Handle the InventoryRequest calls from clients
 InventoryRequest.OnServerInvoke = function(player)
     local playerId = player.UserId
@@ -394,6 +412,27 @@ CoinFlipChoice.OnServerEvent:Connect(function(player, Choice)
 
     CoinFlipResult:FireClient(Match.HomePlayer, Result)
     CoinFlipResult:FireClient(Match.AwayPlayer, Result)
+end)
+
+-- Handle a player requesting an offensive play
+PlayRequest.OnServerEvent:Connect(function(player)
+    -- Process the play on the server
+    local Result = MatchService.ProcessPlay(player)
+
+    if not Result then
+        return
+    end
+
+    -- Find the player's active match
+    local Match = MatchService.GetMatch(player)
+
+    if not Match then
+        return
+    end
+
+    -- Send the result to both players
+    PlayResult:FireClient(Match.HomePlayer, Result)
+    PlayResult:FireClient(Match.AwayPlayer, Result)
 end)
 
 -- Handle a player forfeiting their match

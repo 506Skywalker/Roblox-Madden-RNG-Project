@@ -133,12 +133,6 @@ function MatchService.CreateMatch(Player1, Player2)
 
     print("Match created:", MatchId)
 
-    local Spawned = GameService.SpawnMatchPlayers(ActiveMatches[MatchId])
-
-    if not Spawned then
-        warn("Could not spawn both players for match:", MatchId)
-    end
-
     return ActiveMatches[MatchId]
 end
 
@@ -201,6 +195,44 @@ function MatchService.ForfeitMatch(player)
     return Result
 end
 
+-- Process an offensive play for the player with possession
+function MatchService.ProcessPlay(player)
+    -- Find the player's active match
+    local Match = MatchService.GetMatch(player)
+
+    -- Make sure the match is active
+    if not Match or Match.Status ~= "InGame" then
+        return nil
+    end
+
+    -- Determine which team the player belongs to
+    local PlayerTeam = if player == Match.HomePlayer then "Home" else "Away"
+
+    -- Only allow the team with possession to make a play
+    if PlayerTeam ~= Match.Possession then
+        return nil
+    end
+
+    -- Simulate the play
+    local PlayResult = GameService.SimulatePlay(Match)
+
+    if not PlayResult then
+        return nil
+    end
+
+    -- Refresh player positions if possession changes
+    if PlayResult.Result == "TurnoverOnDowns" then
+        GameService.SpawnMatchPlayers(Match)
+    end
+
+    -- Include updated match information
+    PlayResult.Possession = Match.Possession
+    PlayResult.Score = Match.Score
+    PlayResult.Quarter = Match.Quarter
+
+    return PlayResult
+end
+
 function MatchService.EndMatch(MatchId)
     local Match = ActiveMatches[MatchId]
 
@@ -257,39 +289,62 @@ function MatchService.CallCoinFlip(player, Call)
     }
 end
 
+-- Handle the coin flip winner choosing kick or receive
 function MatchService.ChooseKickoff(player, Choice)
+    -- Find the player's active match
     local Match = MatchService.GetMatch(player)
 
     if not Match or Match.Status ~= "CoinFlipChoice" then
         return nil
     end
 
+    -- Only the coin flip winner can choose
     if player ~= Match.CoinFlipWinner then
         return nil
     end
 
+    -- Validate the choice
     Choice = string.lower(Choice)
 
     if Choice ~= "kick" and Choice ~= "receive" then
         return nil
     end
 
+    -- Determine the winner's team
     local WinnerTeam = if player == Match.HomePlayer then "Home" else "Away"
 
+    -- Determine which team kicks off
     if Choice == "kick" then
         Match.KickoffTeam = WinnerTeam
     else
         Match.KickoffTeam = if WinnerTeam == "Home" then "Away" else "Home"
     end
 
-    Match.Possession = if Match.KickoffTeam == "Home" then "Away" else "Home"
-    Match.Status = "ReadyForKickoff"
+    -- Simulate the kickoff
+    local KickoffResult = GameService.StartKickoff(
+        Match,
+        Match.KickoffTeam
+    )
 
+    -- Begin the game
+    Match.Status = "InGame"
+
+    -- Spawn players in their correct offensive and defensive positions
+    local Spawned = GameService.SpawnMatchPlayers(Match)
+
+    if not Spawned then
+        warn("Could not spawn players for match:", Match.Id)
+    end
+
+    -- Send the kickoff results to both players
     return {
         Stage = "Choice",
         Winner = player.Name,
         Choice = Choice,
-        KickoffTeam = Match.KickoffTeam
+        KickoffTeam = Match.KickoffTeam,
+        Possession = Match.Possession,
+        BallPosition = Match.BallPosition,
+        KickoffResult = KickoffResult
     }
 end
 
