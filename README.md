@@ -57,6 +57,16 @@ You can now explore the project and run the game using the **Play** button in Ro
 
 You can play the current build of the game here: https://www.roblox.com/games/101278318008705/Football-RNG#!/game-instances
 
+**Example Input:**
+- A player uses the RNG system to roll for a football player.
+- A player selects players from their collection to build a roster.
+- Players enter matchmaking to start a football game.
+
+**Example Output:**
+- The RNG system awards a football player based on the game's rarity mechanics.
+- The selected roster is used in a football match.
+- The match produces a result based on gameplay, including scoring and the final score.
+
 ## Roadmap
 
 - [ ] Add more players
