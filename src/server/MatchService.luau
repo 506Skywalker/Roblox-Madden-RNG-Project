@@ -299,8 +299,81 @@
         return Result
     end
 
+    -- Create invisible out-of-bounds borders
+    local function SetupOutOfBoundsDetection(Match)
+        if Match.OutOfBoundsConnections then
+            return
+        end
+
+        local FieldPosition = Match.Field:GetPivot().Position
+
+        local BorderHeight = 20
+
+        local Borders = {
+            {
+                Name = "LeftBorder",
+                Size = Vector3.new(2, BorderHeight, 564),
+                Position = FieldPosition + Vector3.new(-108.66, 10.5, 0)
+            },
+            {
+                Name = "RightBorder",
+                Size = Vector3.new(2, BorderHeight, 564),
+                Position = FieldPosition + Vector3.new(108.66, 10.5, 0)
+            },
+            {
+                Name = "FrontBorder",
+                Size = Vector3.new(216, BorderHeight, 2),
+                Position = FieldPosition + Vector3.new(0, 10.5, -281)
+            },
+            {
+                Name = "BackBorder",
+                Size = Vector3.new(216, BorderHeight, 2),
+                Position = FieldPosition + Vector3.new(0, 10.5, 281)
+            }
+        }
+
+        Match.OutOfBoundsConnections = {}
+
+        for _, BorderData in ipairs(Borders) do
+            local Border = Instance.new("Part")
+            Border.Name = BorderData.Name
+            Border.Size = BorderData.Size
+            Border.Position = BorderData.Position
+            Border.Transparency = 1
+            Border.Anchored = true
+            Border.CanCollide = false
+            Border.CanTouch = true
+            Border.CanQuery = false
+            Border.Parent = Match.Field
+
+            local Connection = Border.Touched:Connect(function(HitPart)
+                if not Match.PlayActive or Match.TackleActive or not Match.BallCarrier then
+                    return
+                end
+
+                local HitCharacter = HitPart
+
+                while HitCharacter and HitCharacter ~= Match.Field do
+                    if HitCharacter:IsA("Model")
+                        and HitCharacter:FindFirstChildOfClass("Humanoid") then
+                        break
+                    end
+
+                    HitCharacter = HitCharacter.Parent
+                end
+
+                if HitCharacter == Match.BallCarrier then
+                    MatchService.TacklePlayer(Match, Match.BallCarrier)
+                end
+            end)
+
+            table.insert(Match.OutOfBoundsConnections, Connection)
+        end
+    end
+
     -- Set up tackle detection for a ball carrier
     local function SetupTackleDetection(Match, Character)
+        SetupOutOfBoundsDetection(Match)
         -- Disconnect previous tackle connections
         if Match.TackleConnections then
             for _, Connection in ipairs(Match.TackleConnections) do
@@ -1179,6 +1252,14 @@
 
         if not Match then
             return false
+        end
+
+        if Match.OutOfBoundsConnections then
+            for _, Connection in ipairs(Match.OutOfBoundsConnections) do
+                Connection:Disconnect()
+            end
+
+            Match.OutOfBoundsConnections = nil
         end
 
         GameService.RemoveMatchField(Match.Field)
