@@ -13,20 +13,27 @@ function FieldService.UpdateFieldMarkers(Field, LineOfScrimmagePosition, FirstDo
 
     local LineOfScrimmage = Field:FindFirstChild("LineOfScrimmage")
     local FirstDownLine = Field:FindFirstChild("FirstDownLine")
+    local Grass = Field:FindFirstChild("Grass")
 
-    if not LineOfScrimmage or not FirstDownLine then
+    if not LineOfScrimmage or not FirstDownLine or not Grass then
         return
     end
 
+    -- Get the actual grass surface height
+    local GroundY = Grass.Position.Y + Grass.Size.Y / 2
+
+    -- Position both lines just above the grass
+    local LineY = GroundY + 0.03
+
     LineOfScrimmage.Position = Vector3.new(
         LineOfScrimmagePosition.X,
-        0.7,
+        LineY,
         LineOfScrimmagePosition.Z
     )
 
     FirstDownLine.Position = Vector3.new(
         FirstDownPosition.X,
-        0.72,
+        LineY,
         FirstDownPosition.Z
     )
 end
@@ -49,10 +56,12 @@ function FieldService.CreateField(Parent, Position, Name)
     -- Line of Scrimmage
     local LineOfScrimmage = Instance.new("Part")
     LineOfScrimmage.Name = "LineOfScrimmage"
-    LineOfScrimmage.Size = Vector3.new(FIELD_WIDTH * YARD_SIZE, 0.15, 0.5)
-    LineOfScrimmage.Position = Vector3.new(0, 0.7, 0)
+    LineOfScrimmage.Size = Vector3.new(FIELD_WIDTH * YARD_SIZE, 0.05, 0.5)
+    LineOfScrimmage.Position = Vector3.new(0, 0.53, 0)
     LineOfScrimmage.Anchored = true
     LineOfScrimmage.CanCollide = false
+    LineOfScrimmage.CanTouch = false
+    LineOfScrimmage.CanQuery = false
     LineOfScrimmage.Color = Color3.fromRGB(40, 140, 255)
     LineOfScrimmage.Material = Enum.Material.Neon
     LineOfScrimmage.Parent = Field
@@ -60,10 +69,12 @@ function FieldService.CreateField(Parent, Position, Name)
     -- First Down Line
     local FirstDownLine = Instance.new("Part")
     FirstDownLine.Name = "FirstDownLine"
-    FirstDownLine.Size = Vector3.new(FIELD_WIDTH * YARD_SIZE, 0.15, 0.5)
-    FirstDownLine.Position = Vector3.new(0, 0.72, 0)
+    FirstDownLine.Size = Vector3.new(FIELD_WIDTH * YARD_SIZE, 0.05, 0.5)
+    FirstDownLine.Position = Vector3.new(0, 0.55, 0)
     FirstDownLine.Anchored = true
     FirstDownLine.CanCollide = false
+    FirstDownLine.CanTouch = false
+    FirstDownLine.CanQuery = false
     FirstDownLine.Color = Color3.fromRGB(255, 220, 40)
     FirstDownLine.Material = Enum.Material.Neon
     FirstDownLine.Parent = Field

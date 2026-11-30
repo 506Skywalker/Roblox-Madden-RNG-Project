@@ -29,8 +29,45 @@ local function ClearRoutePreview()
     RoutePreviewFolder:ClearAllChildren()
 end
 
--- Draw a line between two world positions
+-- Find the actual grass height beneath a position
+local function GetGroundPosition(Position)
+    local MatchFields = workspace:WaitForChild("MatchFields")
+    local GrassParts = {}
+
+    -- Only allow the raycast to hit grass
+    for _, Field in ipairs(MatchFields:GetChildren()) do
+        local Grass = Field:FindFirstChild("Grass")
+
+        if Grass then
+            table.insert(GrassParts, Grass)
+        end
+    end
+
+    local RaycastParams = RaycastParams.new()
+    RaycastParams.FilterType = Enum.RaycastFilterType.Include
+    RaycastParams.FilterDescendantsInstances = GrassParts
+
+    local RayOrigin = Position + Vector3.new(0, 100, 0)
+    local RayDirection = Vector3.new(0, -200, 0)
+
+    local Result = workspace:Raycast(
+        RayOrigin,
+        RayDirection,
+        RaycastParams
+    )
+
+    if Result then
+        return Result.Position + Vector3.new(0, 0.06, 0)
+    end
+
+    return Position
+end
+
+-- Draw a route line directly above the grass
 local function DrawRouteLine(StartPosition, EndPosition, Color)
+    StartPosition = GetGroundPosition(StartPosition)
+    EndPosition = GetGroundPosition(EndPosition)
+
     local Distance = (EndPosition - StartPosition).Magnitude
 
     if Distance < 0.1 then
@@ -45,14 +82,12 @@ local function DrawRouteLine(StartPosition, EndPosition, Color)
     Line.CanQuery = false
     Line.Material = Enum.Material.Neon
     Line.Color = Color
-    Line.Transparency = 0.2
-
-    Line.Size = Vector3.new(0.2, 0.2, Distance)
+    Line.Transparency = 0.15
+    Line.Size = Vector3.new(0.2, 0.08, Distance)
     Line.CFrame = CFrame.lookAt(
         (StartPosition + EndPosition) / 2,
         EndPosition
     )
-
     Line.Parent = RoutePreviewFolder
 end
 

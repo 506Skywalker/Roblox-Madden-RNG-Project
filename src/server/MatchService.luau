@@ -11,11 +11,15 @@ function MatchService.SetRoutePreview(Remote)
     RoutePreview = Remote
 end
 
--- Send receiver routes to both players
+-- Send receiver routes only to the offensive player
 local function SendRoutePreview(Match, Active)
     if not RoutePreview then
         return
     end
+
+    local OffensePlayer = if Match.Possession == "Home"
+        then Match.HomePlayer
+        else Match.AwayPlayer
 
     local Result = {
         Active = Active,
@@ -32,8 +36,9 @@ local function SendRoutePreview(Match, Active)
         end
     end
 
-    RoutePreview:FireClient(Match.HomePlayer, Result)
-    RoutePreview:FireClient(Match.AwayPlayer, Result)
+    if OffensePlayer then
+        RoutePreview:FireClient(OffensePlayer, Result)
+    end
 end
 
 local WaitingPlayers = {}
@@ -870,8 +875,8 @@ function MatchService.ProcessPass(player, ReceiverName)
     Match.PassThrower = player
 
     -- Release the football
-    local ThrowPower = 100
-    local ThrowHeight = 25
+    local ThrowPower = 180
+    local ThrowHeight = 45
 
     local Velocity = (Direction * ThrowPower)
         + Vector3.new(0, ThrowHeight, 0)
